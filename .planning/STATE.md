@@ -10,27 +10,27 @@ See: .planning/PROJECT.md (updated 2026-02-27)
 ## Current Position
 
 Phase: 1 of 5 (Scaffold)
-Plan: 0 of ? in current phase
-Status: Ready to plan
-Last activity: 2026-02-27 — Roadmap and state initialized
+Plan: 2 of 3 in current phase
+Status: In progress
+Last activity: 2026-02-27 — Completed 01-02 (Astro frontend scaffold)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 20%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: -
-- Total execution time: 0 hours
+- Total plans completed: 1 (01-02)
+- Average duration: 3 min
+- Total execution time: 0.05 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01-scaffold | 1/3 | 3 min | 3 min |
 
 **Recent Trend:**
-- Last 5 plans: none yet
+- Last 5 plans: 01-02 (3 min)
 - Trend: -
 
 *Updated after each plan completion*
@@ -46,6 +46,9 @@ Recent decisions affecting current work:
 - All phases: DSPy 3.x API only (`dspy.LM`, `dspy.configure`) — 2.x API is incompatible and must be ignored
 - Phase 1: `dspy==3.1.3` pinned in `pyproject.toml` from day one; do not upgrade without testing
 - Phase 1: CORS origins from `ALLOWED_ORIGINS` env var, never hardcoded wildcard
+- Phase 1: frontend files created manually (not via `pnpm create astro`) to avoid interactive prompts in scripted execution
+- Phase 1: root .gitignore required `!frontend/src/lib/` negation — Python lib/ pattern silently ignored TypeScript source
+- Phase 1: `jsxImportSource: "preact"` (not "react") in tsconfig.json for Preact JSX transform compatibility
 - Phase 2: `backend/modules/autoprompter.py` must contain no `dspy.configure()` calls (configuration-agnostic)
 
 ### Pending Todos
@@ -60,5 +63,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Roadmap created, ready to begin planning Phase 1
-Resume file: None
+Stopped at: Completed 01-02-PLAN.md (Astro frontend scaffold)
+Resume file: .planning/phases/01-scaffold/01-02-SUMMARY.md

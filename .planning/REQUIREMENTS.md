@@ -96,12 +96,12 @@ Given Quick depth and the build-order dependency between backend and frontend:
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REQ-INFRA-001 | Phase 1 | Pending |
-| REQ-INFRA-002 | Phase 1 | Pending |
+| REQ-INFRA-001 | Phase 1 | Complete |
+| REQ-INFRA-002 | Phase 1 | Complete |
 | REQ-INFRA-003 | Phase 1 | Complete |
-| REQ-INFRA-004 | Phase 1 | Pending |
+| REQ-INFRA-004 | Phase 1 | Complete |
 | REQ-INFRA-005 | Phase 1 | Pending |
-| REQ-SYNC-001 | Phase 1 | Pending |
+| REQ-SYNC-001 | Phase 1 | Complete |
 | REQ-SYNC-002 | Phase 2 | Pending |
 | REQ-SYNC-003 | Phase 2 | Pending |
 | REQ-BE-001 | Phase 3 | Pending |

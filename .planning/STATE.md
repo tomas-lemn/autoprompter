@@ -34,6 +34,7 @@ Progress: [██░░░░░░░░] 20%
 - Trend: -
 
 *Updated after each plan completion*
+| Phase 01 P01 | 7 | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -50,6 +51,9 @@ Recent decisions affecting current work:
 - Phase 1: root .gitignore required `!frontend/src/lib/` negation — Python lib/ pattern silently ignored TypeScript source
 - Phase 1: `jsxImportSource: "preact"` (not "react") in tsconfig.json for Preact JSX transform compatibility
 - Phase 2: `backend/modules/autoprompter.py` must contain no `dspy.configure()` calls (configuration-agnostic)
+- [Phase 01-01]: dspy==3.1.3 pinned with == (exact) — prevents accidental upgrade to incompatible 3.x version
+- [Phase 01-01]: backend/ added as uv workspace member; uv run requires --python 3.11 flag to bypass parent workspace .python-version=3.9 constraint
+- [Phase 01-01]: Configuration-agnostic module pattern: AutoPrompter has no dspy.configure() calls — LM configuration belongs in main.py lifespan only
 
 ### Pending Todos
 

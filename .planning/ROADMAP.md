@@ -30,7 +30,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. `.env` is in `.gitignore` and `.env.example` is committed with all required key names
   4. `backend/modules/autoprompter.py` exists as an importable file (not a notebook cell), establishing the sync protocol
   5. `pyproject.toml` pins `dspy==3.1.3`; `package.json` targets Astro 5.x
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Backend scaffold: uv project, backend layer structure, .env.example/.gitignore
+- [ ] 01-02-PLAN.md — Frontend scaffold: Astro 5.x + @astrojs/preact, src/lib/api.ts placeholder
+- [ ] 01-03-PLAN.md — Integration glue: Makefile targets, README setup section, smoke test both servers
 
 ### Phase 2: DSPy Module
 **Goal**: AutoPrompter module runs correctly as a standalone Python call with no HTTP layer involved
@@ -85,7 +90,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Scaffold | 0/? | Not started | - |
+| 1. Scaffold | 0/3 | Not started | - |
 | 2. DSPy Module | 0/? | Not started | - |
 | 3. FastAPI Backend | 0/? | Not started | - |
 | 4. Astro Frontend Core | 0/? | Not started | - |

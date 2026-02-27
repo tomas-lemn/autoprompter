@@ -2,8 +2,8 @@
 
 Notebook-sync protocol: developer copies the stable AutoPrompter class from
 notebooks/autoprompter.ipynb into this file after notebook-side optimization.
-This module is configuration-agnostic — no dspy.configure() calls.
-LM is configured externally in main.py lifespan.
+This module is configuration-agnostic — LM is configured externally in
+main.py lifespan only (REQ-SYNC-003).
 
 Phase 1 placeholder — implemented in Phase 2.
 """

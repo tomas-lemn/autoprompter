@@ -24,7 +24,7 @@ class AutoPrompter(dspy.Module):
     """DSPy module that generates optimized agent prompts.
 
     Phase 2 placeholder — ChainOfThought and optimization wired in Phase 2.
-    Do NOT add dspy.configure() here. LM configuration belongs in main.py.
+    Configuration-agnostic: LM configuration belongs in main.py lifespan only.
     """
 
     def __init__(self) -> None:

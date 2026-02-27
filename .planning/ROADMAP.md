@@ -46,7 +46,11 @@ Plans:
   2. `backend/modules/autoprompter.py` contains no `dspy.configure()` calls (configuration-agnostic)
   3. Compiled DSPy state can be saved from the notebook with `program.save("autoprompter.json")` and loaded by the module at startup
   4. `pytest backend/tests/test_autoprompter.py` passes without starting a server
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Test scaffold: conftest.py configured_lm fixture + test_autoprompter.py test suite (RED state)
+- [ ] 02-02-PLAN.md — Module implementation: replace autoprompter.py placeholder with dynamic Signature + ChainOfThought + save/load wiring
 
 ### Phase 3: FastAPI Backend
 **Goal**: Running API server responds correctly to generate-prompt requests and exposes health status
@@ -91,7 +95,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Scaffold | 1/3 | In progress | - |
-| 2. DSPy Module | 0/? | Not started | - |
+| 2. DSPy Module | 0/2 | Not started | - |
 | 3. FastAPI Backend | 0/? | Not started | - |
 | 4. Astro Frontend Core | 0/? | Not started | - |
 | 5. Optional Features | 0/? | Not started | - |

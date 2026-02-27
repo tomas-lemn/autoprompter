@@ -93,3 +93,36 @@ The streaming endpoint (REQ-FE-010 + REQ-BE-008) may need a dedicated phase or c
 - What DSPy `Signature` does the current notebook define? (Determines Pydantic models for REQ-BE-001)
 - Is the optimizer already compiled? (Affects `app.state` setup in REQ-BE-002)
 - Streaming: `dspy.streamify` API maturity in DSPy 3.x should be verified before Phase 4
+
+---
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| REQ-INFRA-001 | Phase 1 | Pending |
+| REQ-INFRA-002 | Phase 1 | Pending |
+| REQ-INFRA-003 | Phase 1 | Pending |
+| REQ-INFRA-004 | Phase 1 | Pending |
+| REQ-INFRA-005 | Phase 1 | Pending |
+| REQ-SYNC-001 | Phase 1 | Pending |
+| REQ-SYNC-002 | Phase 2 | Pending |
+| REQ-SYNC-003 | Phase 2 | Pending |
+| REQ-BE-001 | Phase 3 | Pending |
+| REQ-BE-002 | Phase 3 | Pending |
+| REQ-BE-003 | Phase 3 | Pending |
+| REQ-BE-004 | Phase 3 | Pending |
+| REQ-BE-005 | Phase 3 | Pending |
+| REQ-BE-006 | Phase 3 | Pending |
+| REQ-FE-001 | Phase 4 | Pending |
+| REQ-FE-002 | Phase 4 | Pending |
+| REQ-FE-003 | Phase 4 | Pending |
+| REQ-FE-004 | Phase 4 | Pending |
+| REQ-FE-005 | Phase 4 | Pending |
+| REQ-FE-006 | Phase 4 | Pending |
+| REQ-FE-007 | Phase 5 | Pending |
+| REQ-FE-008 | Phase 5 | Pending |
+| REQ-FE-009 | Phase 5 | Pending |
+| REQ-FE-010 | Phase 5 | Pending |
+| REQ-BE-007 | Phase 5 | Pending |
+| REQ-BE-008 | Phase 5 | Pending |

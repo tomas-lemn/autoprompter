@@ -1,0 +1,93 @@
+# Roadmap: autoprompter
+
+## Overview
+
+Build a single-user web interface for DSPy-powered agent prompt generation. Starting from a monorepo skeleton, the project establishes the DSPy module in isolation, wraps it in a FastAPI HTTP layer, surfaces it through an Astro/Preact frontend, then adds optional quality-of-life features. Each phase delivers a independently testable artifact before the next phase begins.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Scaffold** - Monorepo structure, toolchain config, env secrets hygiene
+- [ ] **Phase 2: DSPy Module** - AutoPrompter class built and tested offline, notebook-sync protocol established
+- [ ] **Phase 3: FastAPI Backend** - HTTP endpoints, asyncify, CORS, structured error handling
+- [ ] **Phase 4: Astro Frontend Core** - P1 user interaction loop wired to live backend
+- [ ] **Phase 5: Optional Features** - P2 enhancements and end-to-end smoke test
+
+## Phase Details
+
+### Phase 1: Scaffold
+**Goal**: Developer can run both servers locally from a clean monorepo with secrets correctly separated from code
+**Depends on**: Nothing (first phase)
+**Requirements**: REQ-INFRA-001, REQ-INFRA-002, REQ-INFRA-003, REQ-INFRA-004, REQ-INFRA-005, REQ-SYNC-001
+**Success Criteria** (what must be TRUE):
+  1. `uv run uvicorn` starts the backend server without errors
+  2. `pnpm dev` starts the Astro dev server without errors
+  3. `.env` is in `.gitignore` and `.env.example` is committed with all required key names
+  4. `backend/modules/autoprompter.py` exists as an importable file (not a notebook cell), establishing the sync protocol
+  5. `pyproject.toml` pins `dspy==3.1.3`; `package.json` targets Astro 5.x
+**Plans**: TBD
+
+### Phase 2: DSPy Module
+**Goal**: AutoPrompter module runs correctly as a standalone Python call with no HTTP layer involved
+**Depends on**: Phase 1
+**Requirements**: REQ-SYNC-002, REQ-SYNC-003
+**Success Criteria** (what must be TRUE):
+  1. `program = AutoPrompter(); result = program(intention="...")` returns a non-empty string when called directly in Python
+  2. `backend/modules/autoprompter.py` contains no `dspy.configure()` calls (configuration-agnostic)
+  3. Compiled DSPy state can be saved from the notebook with `program.save("autoprompter.json")` and loaded by the module at startup
+  4. `pytest backend/tests/test_autoprompter.py` passes without starting a server
+**Plans**: TBD
+
+### Phase 3: FastAPI Backend
+**Goal**: Running API server responds correctly to generate-prompt requests and exposes health status
+**Depends on**: Phase 2
+**Requirements**: REQ-BE-001, REQ-BE-002, REQ-BE-003, REQ-BE-004, REQ-BE-005, REQ-BE-006
+**Success Criteria** (what must be TRUE):
+  1. `POST /api/v1/generate-prompt` with `{"intention": "..."}` returns `{"agent_prompt": "..."}` (verified with curl or httpx)
+  2. `GET /health` returns `{"status": "ok", "dspy_loaded": true}` when the module is loaded
+  3. DSPy module is initialized once in the lifespan context and stored in `app.state`; no per-request initialization occurs
+  4. A bad or empty intention returns a structured JSON error (422), and a simulated LM failure returns 502 or 504
+  5. CORS headers are present on responses, configured from the `ALLOWED_ORIGINS` environment variable (not hardcoded)
+**Plans**: TBD
+
+### Phase 4: Astro Frontend Core
+**Goal**: Users can submit an intention in the browser and see the generated agent prompt (or a clear error)
+**Depends on**: Phase 3
+**Requirements**: REQ-FE-001, REQ-FE-002, REQ-FE-003, REQ-FE-004, REQ-FE-005, REQ-FE-006
+**Success Criteria** (what must be TRUE):
+  1. User can type an intention into the text area and click Generate; the button disables and a loading indicator appears while the request is in flight
+  2. The generated prompt appears in a read-only formatted block after a successful response
+  3. User can click Copy and the prompt text is on the system clipboard
+  4. When the backend returns an error or the request times out, a human-readable error message appears inline (not a browser alert or blank screen)
+  5. The page loads and functions correctly without any API key or backend secret in the browser bundle
+**Plans**: TBD
+
+### Phase 5: Optional Features
+**Goal**: P2 quality-of-life enhancements are available and the end-to-end flow is verified smoke-tested
+**Depends on**: Phase 4
+**Requirements**: REQ-FE-007, REQ-FE-008, REQ-FE-009, REQ-FE-010, REQ-BE-007, REQ-BE-008
+**Success Criteria** (what must be TRUE):
+  1. Previous intention/prompt pairs persist across browser refreshes (localStorage, last 20 entries) and can be recalled
+  2. User can download the current generated prompt as a `.txt` file from the browser
+  3. User can select a model from a dropdown; the chosen model is sent to the backend and used for that request
+  4. Tokens stream to the display in real time via the SSE endpoint (replaces the loading spinner when streaming is active)
+  5. Full end-to-end smoke test passes: intention submitted in browser, prompt displayed, copy works, error state triggers on bad input, no API key visible in browser devtools
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Scaffold | 0/? | Not started | - |
+| 2. DSPy Module | 0/? | Not started | - |
+| 3. FastAPI Backend | 0/? | Not started | - |
+| 4. Astro Frontend Core | 0/? | Not started | - |
+| 5. Optional Features | 0/? | Not started | - |

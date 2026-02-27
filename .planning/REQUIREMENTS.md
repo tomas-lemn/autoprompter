@@ -28,7 +28,6 @@ Build a single-user web interface for DSPy-powered agent prompt generation. The 
 | REQ-FE-007 | Generation history (localStorage, last 20 entries) | P2 | LOW | Persist previous intention→prompt pairs client-side; no backend changes |
 | REQ-FE-008 | Export prompt as .txt download | P2 | LOW | Browser-side download of generated prompt text; no backend changes |
 | REQ-FE-009 | Model selector dropdown | P2 | MEDIUM | UI control to select LM (GPT-4o-mini, Claude, etc.); sends model choice to backend |
-| REQ-FE-010 | Streaming output display | P2 | HIGH | Display tokens as they stream from backend SSE; replaces loading spinner |
 
 ### CORE — API Layer (Backend)
 
@@ -41,7 +40,6 @@ Build a single-user web interface for DSPy-powered agent prompt generation. The 
 | REQ-BE-005 | Structured error responses (JSON) for all DSPy failures | P1 | LOW | HTTP 422 for invalid input, 502 for LM API failures, 504 for timeouts |
 | REQ-BE-006 | GET `/health` endpoint | P1 | LOW | Returns `{status: "ok", dspy_loaded: bool}` |
 | REQ-BE-007 | Model selection API: accept `model` param in request body | P2 | MEDIUM | Uses `dspy.context(lm=...)` for per-request override (thread-safe) |
-| REQ-BE-008 | Streaming endpoint: GET `/api/v1/generate-prompt/stream` (SSE) | P2 | HIGH | Server-sent events using `dspy.streamify`; separate endpoint from blocking version |
 
 ### CORE — Infrastructure
 
@@ -73,6 +71,7 @@ Build a single-user web interface for DSPy-powered agent prompt generation. The 
 | Real-time collaboration | Not applicable to personal side-project |
 | Mobile-native app | Web-first; responsive design sufficient |
 | Dynamic notebook execution at runtime | Architectural anti-pattern; notebook is dev-only |
+| Streaming output (SSE) | Adds significant complexity; loading spinner is sufficient for DSPy latency |
 
 ---
 
@@ -82,9 +81,7 @@ Given Quick depth and the build-order dependency between backend and frontend:
 - **Phase 1:** Monorepo scaffold + infrastructure (INFRA requirements)
 - **Phase 2:** FastAPI backend + DSPy integration (P1 BE requirements)
 - **Phase 3:** Astro frontend core loop (P1 FE requirements)
-- **Phase 4:** Optional features: history, export, model selector, streaming (P2 requirements)
-
-The streaming endpoint (REQ-FE-010 + REQ-BE-008) may need a dedicated phase or can be a stretch goal within Phase 4 given MEDIUM-HIGH complexity.
+- **Phase 4:** Optional features: history, export, model selector (P2 requirements)
 
 ---
 
@@ -92,7 +89,6 @@ The streaming endpoint (REQ-FE-010 + REQ-BE-008) may need a dedicated phase or c
 
 - What DSPy `Signature` does the current notebook define? (Determines Pydantic models for REQ-BE-001)
 - Is the optimizer already compiled? (Affects `app.state` setup in REQ-BE-002)
-- Streaming: `dspy.streamify` API maturity in DSPy 3.x should be verified before Phase 4
 
 ---
 
@@ -123,6 +119,4 @@ The streaming endpoint (REQ-FE-010 + REQ-BE-008) may need a dedicated phase or c
 | REQ-FE-007 | Phase 5 | Pending |
 | REQ-FE-008 | Phase 5 | Pending |
 | REQ-FE-009 | Phase 5 | Pending |
-| REQ-FE-010 | Phase 5 | Pending |
 | REQ-BE-007 | Phase 5 | Pending |
-| REQ-BE-008 | Phase 5 | Pending |

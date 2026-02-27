@@ -70,13 +70,12 @@ Decimal phases appear between their surrounding integers in numeric order.
 ### Phase 5: Optional Features
 **Goal**: P2 quality-of-life enhancements are available and the end-to-end flow is verified smoke-tested
 **Depends on**: Phase 4
-**Requirements**: REQ-FE-007, REQ-FE-008, REQ-FE-009, REQ-FE-010, REQ-BE-007, REQ-BE-008
+**Requirements**: REQ-FE-007, REQ-FE-008, REQ-FE-009, REQ-BE-007
 **Success Criteria** (what must be TRUE):
   1. Previous intention/prompt pairs persist across browser refreshes (localStorage, last 20 entries) and can be recalled
   2. User can download the current generated prompt as a `.txt` file from the browser
   3. User can select a model from a dropdown; the chosen model is sent to the backend and used for that request
-  4. Tokens stream to the display in real time via the SSE endpoint (replaces the loading spinner when streaming is active)
-  5. Full end-to-end smoke test passes: intention submitted in browser, prompt displayed, copy works, error state triggers on bad input, no API key visible in browser devtools
+  4. Full end-to-end smoke test passes: intention submitted in browser, prompt displayed, copy works, error state triggers on bad input, no API key visible in browser devtools
 **Plans**: TBD
 
 ## Progress

@@ -5,21 +5,21 @@
 See: .planning/PROJECT.md (updated 2026-02-27)
 
 **Core value:** Users can construct and iterate on agent prompts through a web interface without needing Jupyter
-**Current focus:** Phase 3 — FastAPI Backend
+**Current focus:** Phase 3 — FastAPI Backend (COMPLETE)
 
 ## Current Position
 
-Phase: 3 of 5 (FastAPI Backend) — In Progress
-Plan: 2 of 3 in current phase (03-02 COMPLETE)
-Status: 03-02 complete — agent.py + chat.py routes ready; next: 03-03 (main.py assembly)
-Last activity: 2026-03-02 — 03-02 executed (POST /api/v1/agent + POST /api/v1/chat routes)
+Phase: 3 of 5 (FastAPI Backend) — COMPLETE
+Plan: 3 of 3 in current phase (03-03 COMPLETE)
+Status: Phase 3 complete — main.py assembled, integration tests passing; next: Phase 4 (Frontend)
+Last activity: 2026-03-02 — 03-03 executed (main.py lifespan + CORS + /health + integration tests)
 
-Progress: [███████░░░] 60%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3 (01-01, 01-02, 01-03)
+- Total plans completed: 6 (01-01, 01-02, 01-03, 03-01, 03-02, 03-03)
 - Average duration: 3 min
 - Total execution time: 0.17 hours
 
@@ -28,10 +28,11 @@ Progress: [███████░░░] 60%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-scaffold | 3/3 | ~10 min | ~3 min |
+| 03-fastapi-backend | 3/3 | ~6 min | ~2 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (5 min), 01-02 (3 min), 01-03 (2 min)
-- Trend: improving (scaffold plans getting faster)
+- Last 5 plans: 03-01 (1 min), 03-02 (1 min), 03-03 (4 min)
+- Trend: stable fast execution
 
 *Updated after each plan completion*
 | Phase 01 P01 | 7 | 3 tasks | 13 files |
@@ -40,6 +41,7 @@ Progress: [███████░░░] 60%
 | Phase 02-dspy-module P02 | 2 | 1 task | 1 file |
 | Phase 03-fastapi-backend P01 | 1 | 2 tasks | 4 files |
 | Phase 03-fastapi-backend P02 | 1 | 2 tasks | 3 files |
+| Phase 03-fastapi-backend P03 | 4 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -73,6 +75,9 @@ Recent decisions affecting current work:
 - [Phase 03-02]: broad except Exception → 502 safety net added after specific litellm catches — asyncer thread pool may wrap exceptions
 - [Phase 03-02]: dspy.asyncify(instance.forward) wraps bound method per request — never at module import time; state_path=None skips .json load
 - [Phase 03-02]: AutoPrompterClass retrieved from request.app.state.autoprompter_class — route files have no direct AutoPrompter import
+- [Phase 03-03]: lifespan succeeds without OPENROUTER_API_KEY — app starts, dspy_loaded=True; LM calls fail at request time not startup
+- [Phase 03-03]: test_api.py uses module-local client fixture (not conftest test_client) to colocate sessions.clear() teardown with test module
+- [Phase 03-03]: HTTPException handler normalizes string detail to {error: str, detail: ''} — routes with dict detail pass through as-is
 
 ### Pending Todos
 
@@ -85,5 +90,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-02
-Stopped at: Completed 03-02-PLAN.md (POST /api/v1/agent + POST /api/v1/chat routes)
-Resume file: .planning/phases/03-fastapi-backend/03-02-SUMMARY.md
+Stopped at: Completed 03-03-PLAN.md (main.py app assembly + integration tests)
+Resume file: .planning/phases/03-fastapi-backend/03-03-SUMMARY.md

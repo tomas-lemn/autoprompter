@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-27)
 
 ## Current Position
 
-Phase: 1 of 5 (Scaffold) — VERIFIED ✅
-Plan: 3 of 3 in current phase (Phase 1 COMPLETE)
-Status: Phase 1 verified 10/10 — ready for Phase 2
-Last activity: 2026-02-27 — Phase 1 verified (01-VERIFICATION.md)
+Phase: 2 of 5 (DSPy Module) — IN PROGRESS
+Plan: 2 of 3 in current phase (02-02 COMPLETE)
+Status: Phase 2 Plan 2 complete — AutoPrompter implementation done; ready for 02-03 (integration verification)
+Last activity: 2026-03-02 — 02-02 complete (AutoPrompter dspy.Module with dynamic Signature + save/load)
 
-Progress: [████░░░░░░] 40%
+Progress: [██████░░░░] 53%
 
 ## Performance Metrics
 
@@ -36,6 +36,8 @@ Progress: [████░░░░░░] 40%
 *Updated after each plan completion*
 | Phase 01 P01 | 7 | 3 tasks | 13 files |
 | Phase 01-scaffold P03 | 2 | 2 tasks | 2 files |
+| Phase 02-dspy-module P01 | 3 | 2 tasks | 4 files |
+| Phase 02-dspy-module P02 | 2 | 1 task | 1 file |
 
 ## Accumulated Context
 
@@ -57,6 +59,12 @@ Recent decisions affecting current work:
 - [Phase 01-01]: Configuration-agnostic module pattern: AutoPrompter has no dspy.configure() calls — LM configuration belongs in main.py lifespan only
 - [Phase 01-scaffold]: Makefile backend/test targets use uv run --python 3.11 to bypass parent workspace .python-version=3.9 constraint
 - [Phase 01-scaffold]: README explicitly omits Docker documentation — deferred feature per 01-CONTEXT.md
+- [Phase 02-01]: pytest added as dev dependency — was missing from backend/pyproject.toml; required for test execution
+- [Phase 02-01]: dspy.context() fixture pattern: yield _lm MUST be inside the with block for LM context to be active during test body
+- [Phase 02-01]: Wave 1 tests in RED state by design — test contract established before implementation (02-02 makes them GREEN)
+- [Phase 02-02]: type() metaclass factory chosen for dynamic Signature — string Signature("a -> b") cannot carry per-field desc= arguments; desc= is the primary LM field guidance mechanism
+- [Phase 02-02]: ChainOfThought built inside forward() not __init__ — spec changes per call at Phase 2; Phase 3 handles caching/reuse
+- [Phase 02-02]: Load guard uses Path(state_path).exists() + broad except Exception — prevents FileNotFoundError and corrupt-file propagation on startup
 
 ### Pending Todos
 
@@ -64,11 +72,11 @@ None yet.
 
 ### Blockers/Concerns
 
-- Phase 2: DSPy 3.x `Signature`, `ChainOfThought`, and `Prediction` field access patterns should be verified against live dspy.ai docs before writing module code (training data may have gaps on 3.x specifics)
+- Phase 3: DSPy 3.x `asyncify()` wrapping for FastAPI routes should be verified — dspy.asyncify() is required for all DSPy calls in async routes
 - Phase 5: `dspy.streamify` API maturity in DSPy 3.1.3 should be verified before implementing REQ-BE-008
 
 ## Session Continuity
 
-Last session: 2026-02-27
-Stopped at: Completed 01-03-PLAN.md (Makefile + README setup) — Phase 1 complete
-Resume file: .planning/phases/01-scaffold/01-03-SUMMARY.md
+Last session: 2026-03-02
+Stopped at: Completed 02-02-PLAN.md (AutoPrompter implementation — dynamic Signature + ChainOfThought + save/load)
+Resume file: .planning/phases/02-dspy-module/02-02-SUMMARY.md

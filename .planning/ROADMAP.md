@@ -53,16 +53,19 @@ Plans:
 - [x] 02-02-PLAN.md — Module implementation: replace autoprompter.py placeholder with dynamic Signature + ChainOfThought + save/load wiring
 
 ### Phase 3: FastAPI Backend
-**Goal**: Running API server responds correctly to generate-prompt requests and exposes health status
+**Goal**: Running API server exposes a two-endpoint chat architecture: create an agent session from a spec, then chat with it
 **Depends on**: Phase 2
-**Requirements**: REQ-BE-001, REQ-BE-002, REQ-BE-003, REQ-BE-004, REQ-BE-005, REQ-BE-006
+**Requirements**: REQ-BE-002, REQ-BE-003, REQ-BE-004, REQ-BE-005, REQ-BE-006
 **Success Criteria** (what must be TRUE):
-  1. `POST /api/v1/generate-prompt` with `{"intention": "..."}` returns `{"agent_prompt": "..."}` (verified with curl or httpx)
-  2. `GET /health` returns `{"status": "ok", "dspy_loaded": true}` when the module is loaded
-  3. DSPy module is initialized once in the lifespan context and stored in `app.state`; no per-request initialization occurs
-  4. A bad or empty intention returns a structured JSON error (422), and a simulated LM failure returns 502 or 504
-  5. CORS headers are present on responses, configured from the `ALLOWED_ORIGINS` environment variable (not hardcoded)
+  1. `POST /api/v1/agent` with `{input_description, output_description, mission}` returns `{session_id}` (curl or httpx)
+  2. `POST /api/v1/chat` with `{session_id, agent_input}` returns a JSON object with `agent_output` and all DSPy Prediction fields
+  3. `POST /api/v1/chat` with unknown `session_id` returns HTTP 404 `{"error": "session not found"}`
+  4. `GET /health` returns `{"status": "ok", "dspy_loaded": true}` when AutoPrompter is importable
+  5. All DSPy calls use `dspy.asyncify()` — no synchronous DSPy calls in async routes
+  6. CORS headers present, origins from `ALLOWED_ORIGINS` env var; `http://localhost:4321` always included
+  7. A bad/empty request body returns 422; LM API failure returns 502; LM timeout returns 504
 **Plans**: TBD
+**Note**: `/generate-prompt` endpoint from original roadmap replaced by two-step chat architecture (03-CONTEXT.md)
 
 ### Phase 4: Astro Frontend Core
 **Goal**: Users can submit an intention in the browser and see the generated agent prompt (or a clear error)

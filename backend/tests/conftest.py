@@ -1,12 +1,20 @@
 """pytest configuration for AutoPrompter backend tests.
 
-Provides the configured_lm fixture that scopes an OpenRouter LM to each test
-via dspy.context() — thread-safe, no global state mutation.
+Provides two fixtures:
+  - configured_lm: Scopes an OpenRouter LM to each unit test via dspy.context().
+    Used by test_autoprompter.py for direct AutoPrompter tests.
+  - test_client: Module-scoped sync TestClient with lifespan running.
+    Used by test_api.py for integration tests.
 """
+from __future__ import annotations
+
 import os
 
 import dspy
 import pytest
+from starlette.testclient import TestClient
+
+from main import app
 
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
 
@@ -30,3 +38,18 @@ def configured_lm():
     )
     with dspy.context(lm=_lm):
         yield _lm
+
+
+@pytest.fixture(scope="module")
+def test_client():
+    """Module-scoped sync TestClient with lifespan running.
+
+    The `with TestClient(app)` block triggers the FastAPI lifespan context manager:
+    dspy.configure() runs, app.state.autoprompter_class is set, app.state.sessions
+    is initialized. All tests in the module share this client.
+
+    Between tests, app.state.sessions is NOT automatically cleared — tests that
+    create sessions should use unique inputs or rely on returned session_ids.
+    """
+    with TestClient(app) as client:
+        yield client

@@ -64,8 +64,13 @@ Plans:
   5. All DSPy calls use `dspy.asyncify()` — no synchronous DSPy calls in async routes
   6. CORS headers present, origins from `ALLOWED_ORIGINS` env var; `http://localhost:4321` always included
   7. A bad/empty request body returns 422; LM API failure returns 502; LM timeout returns 504
-**Plans**: TBD
+**Plans**: 3 plans
 **Note**: `/generate-prompt` endpoint from original roadmap replaced by two-step chat architecture (03-CONTEXT.md)
+
+Plans:
+- [ ] 03-01-PLAN.md — Settings + Schemas: pydantic-settings v2 Settings class, CreateAgentRequest/Response, ChatRequest schemas
+- [ ] 03-02-PLAN.md — Route implementations: POST /api/v1/agent (session creation) + POST /api/v1/chat (asyncify + error mapping)
+- [ ] 03-03-PLAN.md — App assembly + integration tests: main.py (lifespan + CORS + health + routers), conftest.py + test_api.py
 
 ### Phase 4: Astro Frontend Core
 **Goal**: Users can submit an intention in the browser and see the generated agent prompt (or a clear error)
@@ -99,6 +104,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 |-------|----------------|--------|-----------|
 | 1. Scaffold | 1/3 | In progress | - |
 | 2. DSPy Module | 2/2 | Complete | 2026-03-02 |
-| 3. FastAPI Backend | 0/? | Not started | - |
+| 3. FastAPI Backend | 0/3 | Planned | - |
 | 4. Astro Frontend Core | 0/? | Not started | - |
 | 5. Optional Features | 0/? | Not started | - |

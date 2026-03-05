@@ -1,0 +1,253 @@
+import { useState } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
+import { createAgent, ApiError, type CreateAgentRequest } from '../lib/api';
+
+interface FieldErrors {
+  input_description?: string;
+  output_description?: string;
+  mission?: string;
+}
+
+interface ToastState {
+  id: number;
+  text: string;
+}
+
+function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onDismiss, 5000);
+    return () => clearTimeout(timer);
+  }, [toast.id]);
+
+  return (
+    <div class="toast">
+      <span>{toast.text}</span>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss">×</button>
+    </div>
+  );
+}
+
+export default function SpecForm() {
+  const [fields, setFields] = useState<CreateAgentRequest>({
+    input_description: '',
+    output_description: '',
+    mission: '',
+  });
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [loading, setLoading] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  const handleChange = (field: keyof CreateAgentRequest) => (e: Event) => {
+    const value = (e.target as HTMLTextAreaElement).value;
+    setFields((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSubmit = async (e: Event) => {
+    e.preventDefault();
+    const newErrors: FieldErrors = {};
+    if (!fields.input_description.trim()) newErrors.input_description = 'This field is required';
+    if (!fields.output_description.trim()) newErrors.output_description = 'This field is required';
+    if (!fields.mission.trim()) newErrors.mission = 'This field is required';
+    if (Object.keys(newErrors).length > 0) {
+      setFieldErrors(newErrors);
+      return;
+    }
+    setFieldErrors({});
+    setLoading(true);
+    try {
+      const { session_id } = await createAgent(fields);
+      window.location.href = `/chat?session=${session_id}`;
+    } catch (err) {
+      const text = err instanceof ApiError ? err.message : 'Unexpected error — please try again';
+      setToast({ id: Date.now(), text });
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div class="spec-form-wrapper">
+      {toast !== null && (
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
+      )}
+      <h1 class="form-title">Create an Agent</h1>
+      <p class="form-subtitle">Define your agent's input, output, and mission to get started.</p>
+      <form onSubmit={handleSubmit} noValidate>
+        <div class="field-group">
+          <label for="input_description">Input description</label>
+          <textarea
+            id="input_description"
+            name="input_description"
+            rows={4}
+            placeholder='e.g. A math question, like "What is 15% of 80?"'
+            value={fields.input_description}
+            onInput={handleChange('input_description')}
+            disabled={loading}
+          />
+          {fieldErrors.input_description && (
+            <span class="field-error">{fieldErrors.input_description}</span>
+          )}
+        </div>
+
+        <div class="field-group">
+          <label for="output_description">Output description</label>
+          <textarea
+            id="output_description"
+            name="output_description"
+            rows={4}
+            placeholder="e.g. A numeric answer with a brief explanation"
+            value={fields.output_description}
+            onInput={handleChange('output_description')}
+            disabled={loading}
+          />
+          {fieldErrors.output_description && (
+            <span class="field-error">{fieldErrors.output_description}</span>
+          )}
+        </div>
+
+        <div class="field-group">
+          <label for="mission">Mission</label>
+          <textarea
+            id="mission"
+            name="mission"
+            rows={4}
+            placeholder="e.g. You are a patient math tutor. Show your working."
+            value={fields.mission}
+            onInput={handleChange('mission')}
+            disabled={loading}
+          />
+          {fieldErrors.mission && (
+            <span class="field-error">{fieldErrors.mission}</span>
+          )}
+        </div>
+
+        <button type="submit" class="submit-btn" disabled={loading}>
+          {loading ? 'Creating\u2026' : 'Create Agent'}
+        </button>
+      </form>
+
+      <style>{`
+        .spec-form-wrapper {
+          background: #ffffff;
+          border-radius: 8px;
+          padding: 2rem;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-title {
+          font-size: 1.5rem;
+          font-weight: 700;
+          margin: 0 0 0.25rem 0;
+          color: #111827;
+        }
+
+        .form-subtitle {
+          font-size: 0.9rem;
+          color: #6b7280;
+          margin: 0 0 1.5rem 0;
+        }
+
+        form {
+          display: flex;
+          flex-direction: column;
+          gap: 1.25rem;
+        }
+
+        .field-group {
+          display: flex;
+          flex-direction: column;
+          gap: 0.375rem;
+        }
+
+        label {
+          font-size: 0.875rem;
+          font-weight: 600;
+          color: #374151;
+        }
+
+        textarea {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 0.625rem 0.75rem;
+          border: 1px solid #d1d5db;
+          border-radius: 6px;
+          font-size: 0.9rem;
+          font-family: inherit;
+          color: #111827;
+          background: #f9fafb;
+          resize: vertical;
+          transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        textarea:focus {
+          outline: none;
+          border-color: #6366f1;
+          box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+          background: #ffffff;
+        }
+
+        textarea:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .field-error {
+          font-size: 0.8rem;
+          color: #dc2626;
+          font-weight: 500;
+        }
+
+        .submit-btn {
+          align-self: flex-start;
+          padding: 0.625rem 1.5rem;
+          background: #4f46e5;
+          color: #ffffff;
+          border: none;
+          border-radius: 6px;
+          font-size: 0.9rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background 0.15s, opacity 0.15s;
+        }
+
+        .submit-btn:hover:not(:disabled) {
+          background: #4338ca;
+        }
+
+        .submit-btn:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        .toast {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+          background: #b91c1c;
+          color: #ffffff;
+          border-radius: 6px;
+          padding: 0.75rem 1rem;
+          margin-bottom: 1.25rem;
+          font-size: 0.9rem;
+          font-weight: 500;
+        }
+
+        .toast button {
+          background: transparent;
+          border: none;
+          color: #ffffff;
+          font-size: 1.25rem;
+          line-height: 1;
+          cursor: pointer;
+          padding: 0;
+          flex-shrink: 0;
+          opacity: 0.8;
+        }
+
+        .toast button:hover {
+          opacity: 1;
+        }
+      `}</style>
+    </div>
+  );
+}

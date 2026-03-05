@@ -1,6 +1,15 @@
-import { useState } from 'preact/hooks';
-import { useEffect } from 'preact/hooks';
+import { useState, useEffect } from 'preact/hooks';
 import { createAgent, ApiError, type CreateAgentRequest } from '../lib/api';
+import HistoryDrawer, { saveHistoryEntry, type HistoryEntry } from './HistoryDrawer';
+
+const MODELS = [
+  { value: 'openrouter/google/gemini-2.0-flash-lite:free', label: 'Gemini 2.0 Flash Lite (free)' },
+  { value: 'openrouter/google/gemini-2.0-flash-exp:free', label: 'Gemini 2.0 Flash Exp (free)' },
+  { value: 'openrouter/meta-llama/llama-3.2-3b-instruct:free', label: 'Llama 3.2 3B (free)' },
+  { value: 'openrouter/qwen/qwen-2.5-7b-instruct:free', label: 'Qwen 2.5 7B (free)' },
+  { value: 'openrouter/anthropic/claude-3-haiku', label: 'Claude 3 Haiku' },
+] as const;
+const DEFAULT_MODEL_SLUG = 'openrouter/google/gemini-2.0-flash-lite:free';
 
 interface FieldErrors {
   input_description?: string;
@@ -36,6 +45,20 @@ export default function SpecForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [model, setModel] = useState<string>(DEFAULT_MODEL_SLUG);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('autoprompter_recreate_spec');
+      if (raw) {
+        const spec = JSON.parse(raw);
+        setFields(prev => ({ ...prev, ...spec }));
+        if (spec.model) setModel(spec.model);
+        localStorage.removeItem('autoprompter_recreate_spec');
+      }
+    } catch { /* ignore corrupt data */ }
+  }, []);
 
   const handleChange = (field: keyof CreateAgentRequest) => (e: Event) => {
     const value = (e.target as HTMLTextAreaElement).value;
@@ -55,7 +78,16 @@ export default function SpecForm() {
     setFieldErrors({});
     setLoading(true);
     try {
-      const { session_id } = await createAgent(fields);
+      const { session_id } = await createAgent({ ...fields, model });
+      saveHistoryEntry({
+        session_id,
+        input_description: fields.input_description,
+        output_description: fields.output_description,
+        mission: fields.mission,
+        model,
+        timestamp: Date.now(),
+        messages: [],
+      } satisfies HistoryEntry);
       window.location.href = `/chat?session=${session_id}`;
     } catch (err) {
       const text = err instanceof ApiError ? err.message : 'Unexpected error — please try again';
@@ -69,6 +101,23 @@ export default function SpecForm() {
       {toast !== null && (
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       )}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.5rem' }}>
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          style={{
+            background: 'transparent',
+            border: '1px solid #d1d5db',
+            borderRadius: '6px',
+            padding: '0.375rem 0.75rem',
+            fontSize: '0.8rem',
+            color: '#6b7280',
+            cursor: 'pointer',
+          }}
+        >
+          History
+        </button>
+      </div>
       <h1 class="form-title">Create an Agent</h1>
       <p class="form-subtitle">Define your agent's input, output, and mission to get started.</p>
       <form onSubmit={handleSubmit} noValidate>
@@ -120,10 +169,37 @@ export default function SpecForm() {
           )}
         </div>
 
+        <div class="field-group">
+          <label for="model">Model</label>
+          <select
+            id="model"
+            value={model}
+            onChange={(e) => setModel((e.target as HTMLSelectElement).value)}
+            disabled={loading}
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              padding: '0.625rem 0.75rem',
+              border: '1px solid #d1d5db',
+              borderRadius: '6px',
+              fontSize: '0.9rem',
+              fontFamily: 'inherit',
+              color: '#111827',
+              background: '#f9fafb',
+            }}
+          >
+            {MODELS.map(m => (
+              <option key={m.value} value={m.value}>{m.label}</option>
+            ))}
+          </select>
+        </div>
+
         <button type="submit" class="submit-btn" disabled={loading}>
           {loading ? 'Creating\u2026' : 'Create Agent'}
         </button>
       </form>
+
+      <HistoryDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       <style>{`
         .spec-form-wrapper {

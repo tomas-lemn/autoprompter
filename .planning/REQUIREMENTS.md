@@ -119,4 +119,4 @@ Given Quick depth and the build-order dependency between backend and frontend:
 | REQ-FE-007 | Phase 5 | Pending |
 | REQ-FE-008 | Phase 5 | Pending |
 | REQ-FE-009 | Phase 5 | Pending |
-| REQ-BE-007 | Phase 5 | Pending |
+| REQ-BE-007 | Phase 5 | Complete |

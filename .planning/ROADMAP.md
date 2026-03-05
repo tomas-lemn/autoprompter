@@ -119,4 +119,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 2. DSPy Module | 2/2 | Complete | 2026-03-02 |
 | 3. FastAPI Backend | 3/3 | Complete    | 2026-03-04 |
 | 4. Astro Frontend Core | 3/3 | Complete   | 2026-03-05 |
-| 5. Optional Features | 0/5 | Not started | - |
+| 5. Optional Features | 1/5 | In Progress|  |

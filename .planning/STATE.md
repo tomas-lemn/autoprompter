@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Completed 04-03-PLAN.md (ChatApp Preact island + chat.astro page shell)
-last_updated: "2026-03-05T08:15:23.910Z"
+stopped_at: Completed 05-01-PLAN.md (Wave 0 test scaffolds and smoke test infrastructure)
+last_updated: "2026-03-05T11:58:04.959Z"
 last_activity: 2026-03-05 — 04-02 executed (SpecForm island with validation, loading state, error toast)
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 11
-  completed_plans: 11
+  total_plans: 16
+  completed_plans: 12
   percent: 91
 ---
 
@@ -61,6 +61,7 @@ Progress: [█████████░] 91%
 | Phase 04-astro-frontend-core P01 | 2 | 1 task | 1 file |
 | Phase 04-astro-frontend-core P02 | 1 | 2 tasks | 2 files |
 | Phase 04-astro-frontend-core P03 | 1 | 2 tasks | 2 files |
+| Phase 05-optional-features P01 | 2 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,8 @@ Recent decisions affecting current work:
 - [Phase 04-astro-frontend-core]: Inline style objects used throughout ChatApp.tsx — no CSS file or style injection needed for Preact TSX island
 - [Phase 04-astro-frontend-core]: Session guard returns null before render (redirect in progress) — avoids flash of unstyled content on /chat without ?session param
 - [Phase 04-astro-frontend-core]: details/summary for reasoning toggle — zero JS state, browser-native open/close behavior
+- [Phase 05-01]: Pydantic v2 extra=ignore means Wave 0 tests pass GREEN immediately — ChatRequest accepts unknown model field without explicit field definition; tests still establish the schema contract
+- [Phase 05-01]: smoke_test.sh does NOT start the backend — prerequisite documented in script header to avoid process management complexity
 
 ### Pending Todos
 
@@ -116,6 +119,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05T08:15:23.908Z
-Stopped at: Completed 04-03-PLAN.md (ChatApp Preact island + chat.astro page shell)
+Last session: 2026-03-05T11:58:04.956Z
+Stopped at: Completed 05-01-PLAN.md (Wave 0 test scaffolds and smoke test infrastructure)
 Resume file: None

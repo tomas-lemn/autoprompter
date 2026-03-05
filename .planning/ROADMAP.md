@@ -99,7 +99,14 @@ Plans:
   2. User can download the current generated prompt as a `.txt` file from the browser
   3. User can select a model from a dropdown; the chosen model is sent to the backend and used for that request
   4. Full end-to-end smoke test passes: intention submitted in browser, prompt displayed, copy works, error state triggers on bad input, no API key visible in browser devtools
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — Wave 0 test scaffolds: test_api.py model field tests + smoke_test.sh + SMOKE_CHECKLIST.md
+- [ ] 05-02-PLAN.md — Backend model param: ChatRequest model field + dspy.context LM override + api.ts type extensions
+- [ ] 05-03-PLAN.md — SpecForm island: model selector + history save + recreate restore + HistoryDrawer component
+- [ ] 05-04-PLAN.md — ChatApp island: history restore + export + recreate agent flow + drawer
+- [ ] 05-05-PLAN.md — Final verification: backend tests + smoke test + SMOKE_CHECKLIST manual review
 
 ## Progress
 
@@ -112,4 +119,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 2. DSPy Module | 2/2 | Complete | 2026-03-02 |
 | 3. FastAPI Backend | 3/3 | Complete    | 2026-03-04 |
 | 4. Astro Frontend Core | 3/3 | Complete   | 2026-03-05 |
-| 5. Optional Features | 0/? | Not started | - |
+| 5. Optional Features | 0/5 | Not started | - |

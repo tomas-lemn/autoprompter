@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: in_progress
-stopped_at: Completed 04-02-PLAN.md (SpecForm Preact island + index.astro page shell)
-last_updated: "2026-03-05T08:12:33.377Z"
-last_activity: 2026-03-05 — 04-01 executed (api.ts full rewrite — createAgent, sendMessage, ApiError)
+status: completed
+stopped_at: Completed 04-03-PLAN.md (ChatApp Preact island + chat.astro page shell)
+last_updated: "2026-03-05T08:15:23.910Z"
+last_activity: 2026-03-05 — 04-02 executed (SpecForm island with validation, loading state, error toast)
 progress:
   total_phases: 5
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 11
-  completed_plans: 10
+  completed_plans: 11
   percent: 91
 ---
 
@@ -60,6 +60,7 @@ Progress: [█████████░] 91%
 | Phase 03-fastapi-backend P03 | 4 | 2 tasks | 3 files |
 | Phase 04-astro-frontend-core P01 | 2 | 1 task | 1 file |
 | Phase 04-astro-frontend-core P02 | 1 | 2 tasks | 2 files |
+| Phase 04-astro-frontend-core P03 | 1 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -101,6 +102,9 @@ Recent decisions affecting current work:
 - [Phase 04-01]: apiFetch error body parsed with .catch(() => ({})) fallback — prevents double-error if error response body is not valid JSON
 - [Phase 04-02]: onInput used for textarea binding in Preact — mirrors native DOM events, fires on each keystroke
 - [Phase 04-02]: Inline style template literal in SpecForm.tsx — Astro scoped styles only work in .astro files, not Preact components
+- [Phase 04-astro-frontend-core]: Inline style objects used throughout ChatApp.tsx — no CSS file or style injection needed for Preact TSX island
+- [Phase 04-astro-frontend-core]: Session guard returns null before render (redirect in progress) — avoids flash of unstyled content on /chat without ?session param
+- [Phase 04-astro-frontend-core]: details/summary for reasoning toggle — zero JS state, browser-native open/close behavior
 
 ### Pending Todos
 
@@ -112,6 +116,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05T08:12:33.375Z
-Stopped at: Completed 04-02-PLAN.md (SpecForm Preact island + index.astro page shell)
+Last session: 2026-03-05T08:15:23.908Z
+Stopped at: Completed 04-03-PLAN.md (ChatApp Preact island + chat.astro page shell)
 Resume file: None

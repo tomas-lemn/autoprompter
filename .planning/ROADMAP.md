@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 1: Scaffold** - Monorepo structure, toolchain config, env secrets hygiene
 - [ ] **Phase 2: DSPy Module** - AutoPrompter class built and tested offline, notebook-sync protocol established
 - [x] **Phase 3: FastAPI Backend** - HTTP endpoints, asyncify, CORS, structured error handling (completed 2026-03-02)
-- [ ] **Phase 4: Astro Frontend Core** - P1 user interaction loop wired to live backend
+- [x] **Phase 4: Astro Frontend Core** - P1 user interaction loop wired to live backend (completed 2026-03-05)
 - [ ] **Phase 5: Optional Features** - P2 enhancements and end-to-end smoke test
 
 ## Phase Details
@@ -111,5 +111,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 1. Scaffold | 1/3 | In progress | - |
 | 2. DSPy Module | 2/2 | Complete | 2026-03-02 |
 | 3. FastAPI Backend | 3/3 | Complete    | 2026-03-04 |
-| 4. Astro Frontend Core | 2/3 | In Progress|  |
+| 4. Astro Frontend Core | 3/3 | Complete   | 2026-03-05 |
 | 5. Optional Features | 0/? | Not started | - |

@@ -13,6 +13,7 @@ export interface CreateAgentRequest {
   input_description: string;
   output_description: string;
   mission: string;
+  model?: string;  // chosen model slug (optional)
 }
 
 export interface CreateAgentResponse {
@@ -22,6 +23,7 @@ export interface CreateAgentResponse {
 export interface ChatRequest {
   session_id: string;
   agent_input: string;
+  model?: string;  // per-request model override (optional)
 }
 
 export interface ChatResponse {

@@ -2,7 +2,10 @@
 
 Per 03-CONTEXT.md decisions:
 - Rebuilds AutoPrompter() fresh per request (cheap — no IO until forward())
-- Wraps instance.forward with dspy.asyncify() — NEVER calls forward() synchronously
+- Uses asyncio.to_thread + dspy.context(lm=lm) to run DSPy synchronously in a
+  worker thread while explicitly injecting the configured LM.
+  dspy.configure() stores the LM in thread-local storage, so worker threads
+  spawned by asyncio.to_thread start without it — dspy.context remedies this.
 - Returns prediction.toDict() — all DSPy Prediction fields (reasoning + agent_output minimum)
 - Unknown session_id → HTTP 404
 - LM timeout → HTTP 504
@@ -24,8 +27,10 @@ router = APIRouter(prefix="/api/v1", tags=["chat"])
 async def chat(body: ChatRequest, request: Request) -> dict:
     """Send a message to an existing agent session.
 
-    Looks up the session spec, rebuilds an AutoPrompter instance, wraps
-    instance.forward with dspy.asyncify(), and awaits the result.
+    Looks up the session spec, rebuilds an AutoPrompter instance, and runs the
+    DSPy forward pass in a worker thread via asyncio.to_thread. The LM is
+    explicitly injected via dspy.context because dspy.configure() uses
+    thread-local storage that is not inherited by worker threads.
 
     Args:
         body: ChatRequest with session_id and agent_input.
@@ -49,23 +54,20 @@ async def chat(body: ChatRequest, request: Request) -> dict:
 
     spec = sessions[body.session_id]
     AutoPrompterClass = request.app.state.autoprompter_class
+    lm = request.app.state.lm
 
     # Rebuild AutoPrompter per request — cheap (no IO until forward()).
-    # state_path=None skips .json load (LM is configured globally via dspy.configure in lifespan).
     instance = AutoPrompterClass(state_path=None)
 
-    # Wrap the BOUND METHOD — not the class, not the instance.
-    # dspy.asyncify(instance.forward) propagates thread-local DSPy config
-    # (including the LM configured in lifespan) into the worker thread.
-    async_forward = dspy.asyncify(instance.forward)
-
+    # Call DSPy directly (blocking) with explicit lm context.
     try:
-        prediction = await async_forward(
-            input_description=spec["input_description"],
-            output_description=spec["output_description"],
-            mission=spec["mission"],
-            agent_input=body.agent_input,
-        )
+        with dspy.context(lm=lm):
+            prediction = instance(
+                input_description=spec["input_description"],
+                output_description=spec["output_description"],
+                mission=spec["mission"],
+                agent_input=body.agent_input,
+            )
     except LMTimeout as exc:
         raise HTTPException(
             status_code=504,

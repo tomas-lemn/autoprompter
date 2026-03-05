@@ -50,12 +50,14 @@ async def lifespan(app: FastAPI):
     state_path = str(state_path_abs) if state_path_abs.exists() else None
 
     lm = dspy.LM(
-        f"openrouter/{settings.default_model}",
+        settings.default_model,
         api_key=settings.openrouter_api_key,
-        api_base="https://openrouter.ai/api/v1",
+        api_base=settings.openrouter_api_base,
+        cache=False,  # Don't cache responses — avoids serving stale errors from ~/.dspy_cache
     )
     dspy.configure(lm=lm, async_max_workers=4)
 
+    app.state.lm = lm  # stored so chat route can inject via dspy.context(lm=lm)
     app.state.autoprompter_class = AutoPrompter
     app.state.sessions = {}  # {session_id (str): spec_dict}
 

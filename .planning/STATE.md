@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Completed 05-03-PLAN.md (HistoryDrawer component + SpecForm model selector, history persistence, recreate-spec restore)
-last_updated: "2026-03-05T12:05:49.639Z"
+stopped_at: "Completed 05-04-PLAN.md (ChatApp extensions: history restore, model propagation, export, recreate flow)"
+last_updated: "2026-03-05T12:08:41.950Z"
 last_activity: 2026-03-05 — 04-02 executed (SpecForm island with validation, loading state, error toast)
 progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 16
-  completed_plans: 14
+  completed_plans: 15
   percent: 91
 ---
 
@@ -64,6 +64,7 @@ Progress: [█████████░] 91%
 | Phase 05-optional-features P01 | 2 | 2 tasks | 3 files |
 | Phase 05-optional-features P02 | 5 | 2 tasks | 3 files |
 | Phase 05-optional-features P03 | 3 | 2 tasks | 2 files |
+| Phase 05-optional-features P04 | 2 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -114,6 +115,8 @@ Recent decisions affecting current work:
 - [Phase 05-02]: Explicit model: str | None = None field added to ChatRequest despite Pydantic v2 extra=ignore making Wave 0 tests pass early — schema contract clarity required
 - [Phase 05-03]: saveHistoryEntry wrapped in try/catch in HistoryDrawer.tsx — localStorage throws in private browsing; silent failure is correct UX behavior
 - [Phase 05-03]: HistoryEntry.messages initializes as [] on creation — ChatApp.tsx (05-04) updates entries with conversation turns when restoring sessions
+- [Phase 05-optional-features]: exportConversation placed inside ChatApp body to close over messages state without params
+- [Phase 05-optional-features]: Recreate spec written to autoprompter_recreate_spec in localStorage on 404; SpecForm reads and clears it on mount
 
 ### Pending Todos
 
@@ -125,6 +128,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05T12:05:49.636Z
-Stopped at: Completed 05-03-PLAN.md (HistoryDrawer component + SpecForm model selector, history persistence, recreate-spec restore)
+Last session: 2026-03-05T12:08:41.948Z
+Stopped at: Completed 05-04-PLAN.md (ChatApp extensions: history restore, model propagation, export, recreate flow)
 Resume file: None

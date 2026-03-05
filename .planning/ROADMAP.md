@@ -73,16 +73,22 @@ Plans:
 - [ ] 03-03-PLAN.md — App assembly + integration tests: main.py (lifespan + CORS + health + routers), conftest.py + test_api.py
 
 ### Phase 4: Astro Frontend Core
-**Goal**: Users can submit an intention in the browser and see the generated agent prompt (or a clear error)
+**Goal**: Users can fill an agent spec form and chat with the agent through a two-page browser interface wired to the live backend
 **Depends on**: Phase 3
 **Requirements**: REQ-FE-001, REQ-FE-002, REQ-FE-003, REQ-FE-004, REQ-FE-005, REQ-FE-006
 **Success Criteria** (what must be TRUE):
-  1. User can type an intention into the text area and click Generate; the button disables and a loading indicator appears while the request is in flight
-  2. The generated prompt appears in a read-only formatted block after a successful response
-  3. User can click Copy and the prompt text is on the system clipboard
-  4. When the backend returns an error or the request times out, a human-readable error message appears inline (not a browser alert or blank screen)
-  5. The page loads and functions correctly without any API key or backend secret in the browser bundle
-**Plans**: TBD
+  1. User fills three-textarea spec form (input_description, output_description, mission) and clicks Create Agent; button disables and shows "Creating…" spinner while POST /agent is in flight
+  2. On success, browser navigates to /chat?session=<uuid> where the user can send messages and see chat bubbles
+  3. Agent responses show agent_output as primary bubble content; reasoning is available via collapsible "Show reasoning" toggle
+  4. When the backend returns an error, a human-readable dismissible toast appears (404 → "Session expired", 502 → "AI model unavailable", 504 → "Request timed out")
+  5. Navigating to /chat without a session param redirects to / automatically
+  6. No API key or backend secret appears in the browser bundle
+**Plans**: 3 plans
+
+Plans:
+- [ ] 04-01-PLAN.md — API client rewrite: api.ts with createAgent(), sendMessage(), ApiError class
+- [ ] 04-02-PLAN.md — Spec form: SpecForm.tsx island + index.astro page shell
+- [ ] 04-03-PLAN.md — Chat UI: ChatApp.tsx island + chat.astro page shell
 
 ### Phase 5: Optional Features
 **Goal**: P2 quality-of-life enhancements are available and the end-to-end flow is verified smoke-tested
@@ -105,5 +111,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 1. Scaffold | 1/3 | In progress | - |
 | 2. DSPy Module | 2/2 | Complete | 2026-03-02 |
 | 3. FastAPI Backend | 3/3 | Complete    | 2026-03-04 |
-| 4. Astro Frontend Core | 0/? | Not started | - |
+| 4. Astro Frontend Core | 0/3 | Not started | - |
 | 5. Optional Features | 0/? | Not started | - |

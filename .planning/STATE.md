@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Completed 05-01-PLAN.md (Wave 0 test scaffolds and smoke test infrastructure)
-last_updated: "2026-03-05T11:58:04.959Z"
+stopped_at: Completed 05-02-PLAN.md (per-request LM override and model field end-to-end)
+last_updated: "2026-03-05T12:03:06.484Z"
 last_activity: 2026-03-05 — 04-02 executed (SpecForm island with validation, loading state, error toast)
 progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 16
-  completed_plans: 12
+  completed_plans: 13
   percent: 91
 ---
 
@@ -62,6 +62,7 @@ Progress: [█████████░] 91%
 | Phase 04-astro-frontend-core P02 | 1 | 2 tasks | 2 files |
 | Phase 04-astro-frontend-core P03 | 1 | 2 tasks | 2 files |
 | Phase 05-optional-features P01 | 2 | 2 tasks | 3 files |
+| Phase 05-optional-features P02 | 5 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,8 @@ Recent decisions affecting current work:
 - [Phase 04-astro-frontend-core]: details/summary for reasoning toggle — zero JS state, browser-native open/close behavior
 - [Phase 05-01]: Pydantic v2 extra=ignore means Wave 0 tests pass GREEN immediately — ChatRequest accepts unknown model field without explicit field definition; tests still establish the schema contract
 - [Phase 05-01]: smoke_test.sh does NOT start the backend — prerequisite documented in script header to avoid process management complexity
+- [Phase 05-02]: Per-request LM override uses if body.model branch before dspy.context — no dspy.configure() calls, thread-safe via existing context pattern
+- [Phase 05-02]: Explicit model: str | None = None field added to ChatRequest despite Pydantic v2 extra=ignore making Wave 0 tests pass early — schema contract clarity required
 
 ### Pending Todos
 
@@ -119,6 +122,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05T11:58:04.956Z
-Stopped at: Completed 05-01-PLAN.md (Wave 0 test scaffolds and smoke test infrastructure)
+Last session: 2026-03-05T12:03:06.482Z
+Stopped at: Completed 05-02-PLAN.md (per-request LM override and model field end-to-end)
 Resume file: None

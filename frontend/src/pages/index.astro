@@ -1,7 +1,6 @@
 ---
-// Phase 1 placeholder — PromptForm and PromptResult components added in Phase 4
+import SpecForm from '../components/SpecForm.tsx';
 ---
-
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -10,8 +9,19 @@
   </head>
   <body>
     <main>
-      <h1>autoprompter</h1>
-      <p>DSPy-powered agent prompt generation — Phase 4 wires the UI.</p>
+      <SpecForm client:load />
     </main>
   </body>
 </html>
+<style>
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: #f9fafb;
+  }
+  main {
+    max-width: 640px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+  }
+</style>

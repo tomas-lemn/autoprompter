@@ -37,5 +37,6 @@ async def create_agent(
         "input_description": body.input_description,
         "output_description": body.output_description,
         "mission": body.mission,
+        "history": [],  # list of {"role": "user"|"assistant", "content": str}
     }
     return CreateAgentResponse(session_id=session_id)

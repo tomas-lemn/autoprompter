@@ -59,8 +59,11 @@ def _build_agent_signature(
         "AgentSignature",
         (dspy.Signature,),
         {
-            "__annotations__": {"agent_input": str, "agent_output": str},
+            "__annotations__": {"history": str, "agent_input": str, "agent_output": str},
             "__doc__": mission,
+            "history": dspy.InputField(
+                desc="Prior conversation turns formatted as 'User: ...\nAssistant: ...'. Empty if this is the first message."
+            ),
             "agent_input": dspy.InputField(desc=input_description),
             "agent_output": dspy.OutputField(desc=output_description),
         },
@@ -107,6 +110,7 @@ class AutoPrompter(dspy.Module):
         output_description: str,
         mission: str,
         agent_input: str,
+        history: str = "",
     ) -> dspy.Prediction:
         """Execute a spec-to-agent forward pass.
 
@@ -123,6 +127,9 @@ class AutoPrompter(dspy.Module):
             mission: Task instruction for the LM. Becomes the Signature
                      docstring (used as the system/task instruction by DSPy).
             agent_input: The actual input value the agent should process.
+            history: Prior conversation turns formatted as alternating
+                     "User: ...\nAssistant: ..." lines. Empty string on the
+                     first message.
 
         Returns:
             dspy.Prediction with:
@@ -135,4 +142,4 @@ class AutoPrompter(dspy.Module):
         """
         sig = _build_agent_signature(input_description, output_description, mission)
         predictor = dspy.ChainOfThought(sig)
-        return predictor(agent_input=agent_input)
+        return predictor(agent_input=agent_input, history=history)

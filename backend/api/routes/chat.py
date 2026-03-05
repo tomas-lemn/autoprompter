@@ -56,6 +56,13 @@ async def chat(body: ChatRequest, request: Request) -> dict:
     AutoPrompterClass = request.app.state.autoprompter_class
     lm = request.app.state.lm
 
+    # Format prior turns as "User: ...\nAssistant: ..." for the LM.
+    prior = spec.get("history", [])
+    history_str = "\n".join(
+        f"{'User' if t['role'] == 'user' else 'Assistant'}: {t['content']}"
+        for t in prior
+    )
+
     # Rebuild AutoPrompter per request — cheap (no IO until forward()).
     instance = AutoPrompterClass(state_path=None)
 
@@ -67,6 +74,7 @@ async def chat(body: ChatRequest, request: Request) -> dict:
                 output_description=spec["output_description"],
                 mission=spec["mission"],
                 agent_input=body.agent_input,
+                history=history_str,
             )
     except LMTimeout as exc:
         raise HTTPException(
@@ -85,6 +93,10 @@ async def chat(body: ChatRequest, request: Request) -> dict:
             status_code=502,
             detail={"error": "LM error", "detail": str(exc)},
         )
+
+    # Persist this turn so the next call has context.
+    spec["history"].append({"role": "user", "content": body.agent_input})
+    spec["history"].append({"role": "assistant", "content": prediction.agent_output})
 
     # prediction.toDict() — camelCase, verified in dspy 3.1.3.
     # Do NOT use dict(prediction) or prediction.to_dict() — neither is the public API.

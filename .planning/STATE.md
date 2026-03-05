@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: completed
-stopped_at: Completed 03-03-PLAN.md (main.py app assembly + integration tests)
-last_updated: "2026-03-04T11:36:49.347Z"
-last_activity: 2026-03-02 — 03-03 executed (main.py lifespan + CORS + /health + integration tests)
+status: in_progress
+stopped_at: Completed 04-01-PLAN.md (api.ts typed API client)
+last_updated: "2026-03-05T12:08:49Z"
+last_activity: 2026-03-05 — 04-01 executed (api.ts full rewrite — createAgent, sendMessage, ApiError)
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 8
-  completed_plans: 8
-  percent: 75
+  total_plans: 11
+  completed_plans: 9
+  percent: 82
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-02-27)
 
 **Core value:** Users can construct and iterate on agent prompts through a web interface without needing Jupyter
-**Current focus:** Phase 3 — FastAPI Backend (COMPLETE)
+**Current focus:** Phase 4 — Astro Frontend Core (in progress)
 
 ## Current Position
 
-Phase: 3 of 5 (FastAPI Backend) — COMPLETE
-Plan: 3 of 3 in current phase (03-03 COMPLETE)
-Status: Phase 3 complete — main.py assembled, integration tests passing; next: Phase 4 (Frontend)
-Last activity: 2026-03-02 — 03-03 executed (main.py lifespan + CORS + /health + integration tests)
+Phase: 4 of 5 (Astro Frontend Core) — IN PROGRESS
+Plan: 1 of 3 in current phase (04-01 COMPLETE)
+Status: 04-01 complete — api.ts typed API client written; next: 04-02 (SpecForm island), 04-03 (ChatApp island)
+Last activity: 2026-03-05 — 04-01 executed (api.ts full rewrite — createAgent, sendMessage, ApiError)
 
-Progress: [████████░░] 75%
+Progress: [█████████░] 82%
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Progress: [████████░░] 75%
 | Phase 03-fastapi-backend P01 | 1 | 2 tasks | 4 files |
 | Phase 03-fastapi-backend P02 | 1 | 2 tasks | 3 files |
 | Phase 03-fastapi-backend P03 | 4 | 2 tasks | 3 files |
+| Phase 04-astro-frontend-core P01 | 2 | 1 task | 1 file |
 
 ## Accumulated Context
 
@@ -94,6 +95,9 @@ Recent decisions affecting current work:
 - [Phase 03-03]: lifespan succeeds without OPENROUTER_API_KEY — app starts, dspy_loaded=True; LM calls fail at request time not startup
 - [Phase 03-03]: test_api.py uses module-local client fixture (not conftest test_client) to colocate sessions.clear() teardown with test module
 - [Phase 03-03]: HTTPException handler normalizes string detail to {error: str, detail: ''} — routes with dict detail pass through as-is
+- [Phase 04-01]: ApiError.status is number | null (null = fetch threw, number = HTTP status) — components can branch on 404 session-not-found, 502 LM failure, 504 timeout by checking err.status
+- [Phase 04-01]: ChatResponse carries [key: string]: unknown index signature — DSPy prediction.toDict() returns dynamic field names beyond agent_output and reasoning
+- [Phase 04-01]: apiFetch error body parsed with .catch(() => ({})) fallback — prevents double-error if error response body is not valid JSON
 
 ### Pending Todos
 
@@ -105,6 +109,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-02
-Stopped at: Completed 03-03-PLAN.md (main.py app assembly + integration tests)
-Resume file: .planning/phases/03-fastapi-backend/03-03-SUMMARY.md
+Last session: 2026-03-05
+Stopped at: Completed 04-01-PLAN.md (api.ts typed API client)
+Resume file: .planning/phases/04-astro-frontend-core/04-01-SUMMARY.md

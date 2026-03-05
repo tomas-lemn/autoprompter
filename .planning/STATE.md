@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-stopped_at: Completed 04-01-PLAN.md (api.ts typed API client)
-last_updated: "2026-03-05T12:08:49Z"
+stopped_at: Completed 04-02-PLAN.md (SpecForm Preact island + index.astro page shell)
+last_updated: "2026-03-05T08:12:33.377Z"
 last_activity: 2026-03-05 — 04-01 executed (api.ts full rewrite — createAgent, sendMessage, ApiError)
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 11
-  completed_plans: 9
-  percent: 82
+  completed_plans: 10
+  percent: 91
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-02-27)
 ## Current Position
 
 Phase: 4 of 5 (Astro Frontend Core) — IN PROGRESS
-Plan: 1 of 3 in current phase (04-01 COMPLETE)
-Status: 04-01 complete — api.ts typed API client written; next: 04-02 (SpecForm island), 04-03 (ChatApp island)
-Last activity: 2026-03-05 — 04-01 executed (api.ts full rewrite — createAgent, sendMessage, ApiError)
+Plan: 2 of 3 in current phase (04-02 COMPLETE)
+Status: 04-02 complete — SpecForm Preact island + index.astro page shell; next: 04-03 (ChatApp island)
+Last activity: 2026-03-05 — 04-02 executed (SpecForm island with validation, loading state, error toast)
 
-Progress: [█████████░] 82%
+Progress: [█████████░] 91%
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Progress: [█████████░] 82%
 | Phase 03-fastapi-backend P02 | 1 | 2 tasks | 3 files |
 | Phase 03-fastapi-backend P03 | 4 | 2 tasks | 3 files |
 | Phase 04-astro-frontend-core P01 | 2 | 1 task | 1 file |
+| Phase 04-astro-frontend-core P02 | 1 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -98,6 +99,8 @@ Recent decisions affecting current work:
 - [Phase 04-01]: ApiError.status is number | null (null = fetch threw, number = HTTP status) — components can branch on 404 session-not-found, 502 LM failure, 504 timeout by checking err.status
 - [Phase 04-01]: ChatResponse carries [key: string]: unknown index signature — DSPy prediction.toDict() returns dynamic field names beyond agent_output and reasoning
 - [Phase 04-01]: apiFetch error body parsed with .catch(() => ({})) fallback — prevents double-error if error response body is not valid JSON
+- [Phase 04-02]: onInput used for textarea binding in Preact — mirrors native DOM events, fires on each keystroke
+- [Phase 04-02]: Inline style template literal in SpecForm.tsx — Astro scoped styles only work in .astro files, not Preact components
 
 ### Pending Todos
 
@@ -109,6 +112,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05
-Stopped at: Completed 04-01-PLAN.md (api.ts typed API client)
-Resume file: .planning/phases/04-astro-frontend-core/04-01-SUMMARY.md
+Last session: 2026-03-05T08:12:33.375Z
+Stopped at: Completed 04-02-PLAN.md (SpecForm Preact island + index.astro page shell)
+Resume file: None

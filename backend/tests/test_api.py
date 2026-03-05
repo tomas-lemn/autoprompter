@@ -142,6 +142,37 @@ def test_chat_missing_session_id_returns_422(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+# Wave 0: RED until 05-02 adds model field to ChatRequest
+def test_chat_model_field_optional(client: TestClient) -> None:
+    """POST /chat with model:null returns 404 (not 422) — model field is optional."""
+    response = client.post(
+        "/api/v1/chat",
+        json={
+            "session_id": "00000000-0000-0000-0000-000000000000",
+            "agent_input": "hello",
+            "model": None,
+        },
+    )
+    assert response.status_code == 404
+    body = response.json()
+    assert body["error"] == "session not found"
+
+
+def test_chat_with_model_field(client: TestClient) -> None:
+    """POST /chat with a non-null model string returns 404 (not 422) — schema accepts model field."""
+    response = client.post(
+        "/api/v1/chat",
+        json={
+            "session_id": "00000000-0000-0000-0000-000000000000",
+            "agent_input": "hello",
+            "model": "openrouter/google/gemini-2.0-flash-lite:free",
+        },
+    )
+    assert response.status_code == 404
+    body = response.json()
+    assert body["error"] == "session not found"
+
+
 @pytest.mark.skipif(
     not OPENROUTER_API_KEY,
     reason="OPENROUTER_API_KEY not set — skipping live LM test",

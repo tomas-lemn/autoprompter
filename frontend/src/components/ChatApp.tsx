@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { sendMessage, ApiError } from '../lib/api';
+import HistoryDrawer, { loadHistory, saveHistoryEntry, type HistoryEntry } from './HistoryDrawer';
 
 interface Message {
   id: number;        // Date.now() — used as key and for scroll targeting
@@ -65,6 +66,8 @@ export default function ChatApp() {
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [model, setModel] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -76,6 +79,17 @@ export default function ChatApp() {
       return;
     }
     setSessionId(session);
+    // Restore messages and model from localStorage if history entry exists
+    try {
+      const history = loadHistory();
+      const entry = history.find(h => h.session_id === session);
+      if (entry?.messages?.length) {
+        setMessages(entry.messages.map((m, i) => ({ ...m, id: i })));
+      }
+      if (entry?.model) {
+        setModel(entry.model);
+      }
+    } catch { /* ignore corrupt localStorage */ }
   }, []);
 
   // Auto-scroll to latest message
@@ -94,7 +108,7 @@ export default function ChatApp() {
     setInput('');
     setLoading(true);
     try {
-      const res = await sendMessage({ session_id: sessionId, agent_input: text });
+      const res = await sendMessage({ session_id: sessionId, agent_input: text, ...(model ? { model } : {}) });
       const agentMsg: Message = {
         id: Date.now(),
         role: 'agent',
@@ -105,6 +119,17 @@ export default function ChatApp() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 404) {
+          try {
+            const entry = loadHistory().find(h => h.session_id === sessionId);
+            if (entry) {
+              localStorage.setItem('autoprompter_recreate_spec', JSON.stringify({
+                input_description: entry.input_description,
+                output_description: entry.output_description,
+                mission: entry.mission,
+                model: entry.model,
+              }));
+            }
+          } catch { /* ignore */ }
           setToast({ id: Date.now(), text: 'Session expired — the server may have restarted' });
           setSessionExpired(true);
         } else if (err.status === 502) {
@@ -121,6 +146,20 @@ export default function ChatApp() {
       setLoading(false);
     }
   };
+
+  function exportConversation(): void {
+    if (!messages.length) return;
+    const lines = messages.map(m =>
+      `${m.role === 'user' ? 'User' : 'Agent'}: ${m.content}`
+    ).join('\n\n');
+    const blob = new Blob([lines], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `autoprompter-${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div
@@ -153,28 +192,84 @@ export default function ChatApp() {
         >
           autoprompter
         </h1>
-        <a
-          href="/"
-          style={{
-            padding: '0.5rem 1rem',
-            background: '#f3f4f6',
-            color: '#374151',
-            borderRadius: '6px',
-            textDecoration: 'none',
-            fontSize: '0.875rem',
-            fontWeight: '600',
-            border: '1px solid #d1d5db',
-            ...(sessionExpired ? { outline: '2px solid #f59e0b' } : {}),
-          }}
-        >
-          New Agent
-        </a>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={exportConversation}
+              style={{
+                background: 'transparent',
+                border: '1px solid #d1d5db',
+                borderRadius: '6px',
+                padding: '0.5rem 0.75rem',
+                fontSize: '0.875rem',
+                color: '#6b7280',
+                cursor: 'pointer',
+              }}
+            >
+              Export
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            style={{
+              background: 'transparent',
+              border: '1px solid #d1d5db',
+              borderRadius: '6px',
+              padding: '0.5rem 0.75rem',
+              fontSize: '0.875rem',
+              color: '#6b7280',
+              cursor: 'pointer',
+            }}
+          >
+            History
+          </button>
+          <a
+            href="/"
+            style={{
+              padding: '0.5rem 1rem',
+              background: '#f3f4f6',
+              color: '#374151',
+              borderRadius: '6px',
+              textDecoration: 'none',
+              fontSize: '0.875rem',
+              fontWeight: '600',
+              border: '1px solid #d1d5db',
+              ...(sessionExpired ? { outline: '2px solid #f59e0b' } : {}),
+            }}
+          >
+            New Agent
+          </a>
+        </div>
       </header>
 
       {/* Toast */}
       {toast && (
         <div style={{ padding: '0.75rem 1rem', background: '#ffffff', borderBottom: '1px solid #e5e7eb' }}>
           <Toast toast={toast} onDismiss={() => setToast(null)} />
+        </div>
+      )}
+
+      {/* Recreate agent banner — shown on session expiry */}
+      {sessionExpired && (
+        <div style={{ padding: '0.5rem 1rem', background: '#fffbeb', borderBottom: '1px solid #fde68a' }}>
+          <button
+            type="button"
+            onClick={() => { window.location.href = '/'; }}
+            style={{
+              padding: '0.5rem 1rem',
+              background: '#f59e0b',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '6px',
+              fontSize: '0.875rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+            }}
+          >
+            Recreate agent
+          </button>
         </div>
       )}
 
@@ -286,6 +381,8 @@ export default function ChatApp() {
           {loading ? '…' : 'Send'}
         </button>
       </div>
+
+      <HistoryDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }

@@ -19,6 +19,7 @@ from litellm.exceptions import APIConnectionError, ServiceUnavailableError
 from litellm.exceptions import Timeout as LMTimeout
 
 from schemas.chat import ChatRequest
+from settings import settings
 
 router = APIRouter(prefix="/api/v1", tags=["chat"])
 
@@ -55,6 +56,13 @@ async def chat(body: ChatRequest, request: Request) -> dict:
     spec = sessions[body.session_id]
     AutoPrompterClass = request.app.state.autoprompter_class
     lm = request.app.state.lm
+    if body.model:
+        lm = dspy.LM(
+            body.model,
+            api_key=settings.openrouter_api_key,
+            api_base=settings.openrouter_api_base,
+            cache=False,
+        )
 
     # Format prior turns as "User: ...\nAssistant: ..." for the LM.
     prior = spec.get("history", [])

@@ -13,3 +13,4 @@ from pydantic import BaseModel
 class ChatRequest(BaseModel):
     session_id: str
     agent_input: str
+    model: str | None = None

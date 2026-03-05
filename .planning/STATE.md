@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Completed 05-02-PLAN.md (per-request LM override and model field end-to-end)
-last_updated: "2026-03-05T12:03:06.484Z"
+stopped_at: Completed 05-03-PLAN.md (HistoryDrawer component + SpecForm model selector, history persistence, recreate-spec restore)
+last_updated: "2026-03-05T12:05:49.639Z"
 last_activity: 2026-03-05 — 04-02 executed (SpecForm island with validation, loading state, error toast)
 progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 16
-  completed_plans: 13
+  completed_plans: 14
   percent: 91
 ---
 
@@ -63,6 +63,7 @@ Progress: [█████████░] 91%
 | Phase 04-astro-frontend-core P03 | 1 | 2 tasks | 2 files |
 | Phase 05-optional-features P01 | 2 | 2 tasks | 3 files |
 | Phase 05-optional-features P02 | 5 | 2 tasks | 3 files |
+| Phase 05-optional-features P03 | 3 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -111,6 +112,8 @@ Recent decisions affecting current work:
 - [Phase 05-01]: smoke_test.sh does NOT start the backend — prerequisite documented in script header to avoid process management complexity
 - [Phase 05-02]: Per-request LM override uses if body.model branch before dspy.context — no dspy.configure() calls, thread-safe via existing context pattern
 - [Phase 05-02]: Explicit model: str | None = None field added to ChatRequest despite Pydantic v2 extra=ignore making Wave 0 tests pass early — schema contract clarity required
+- [Phase 05-03]: saveHistoryEntry wrapped in try/catch in HistoryDrawer.tsx — localStorage throws in private browsing; silent failure is correct UX behavior
+- [Phase 05-03]: HistoryEntry.messages initializes as [] on creation — ChatApp.tsx (05-04) updates entries with conversation turns when restoring sessions
 
 ### Pending Todos
 
@@ -122,6 +125,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05T12:03:06.482Z
-Stopped at: Completed 05-02-PLAN.md (per-request LM override and model field end-to-end)
+Last session: 2026-03-05T12:05:49.636Z
+Stopped at: Completed 05-03-PLAN.md (HistoryDrawer component + SpecForm model selector, history persistence, recreate-spec restore)
 Resume file: None

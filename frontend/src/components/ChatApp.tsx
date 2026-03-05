@@ -66,7 +66,6 @@ export default function ChatApp() {
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
-  const [model, setModel] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -85,9 +84,6 @@ export default function ChatApp() {
       const entry = history.find(h => h.session_id === session);
       if (entry?.messages?.length) {
         setMessages(entry.messages.map((m, i) => ({ ...m, id: i })));
-      }
-      if (entry?.model) {
-        setModel(entry.model);
       }
     } catch { /* ignore corrupt localStorage */ }
   }, []);
@@ -108,7 +104,7 @@ export default function ChatApp() {
     setInput('');
     setLoading(true);
     try {
-      const res = await sendMessage({ session_id: sessionId, agent_input: text, ...(model ? { model } : {}) });
+      const res = await sendMessage({ session_id: sessionId, agent_input: text });
       const agentMsg: Message = {
         id: Date.now(),
         role: 'agent',
@@ -126,7 +122,6 @@ export default function ChatApp() {
                 input_description: entry.input_description,
                 output_description: entry.output_description,
                 mission: entry.mission,
-                model: entry.model,
               }));
             }
           } catch { /* ignore */ }

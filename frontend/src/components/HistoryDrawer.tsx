@@ -6,7 +6,6 @@ export interface HistoryEntry {
   input_description: string;
   output_description: string;
   mission: string;
-  model?: string;
   timestamp: number;
   messages: Array<{ role: 'user' | 'agent'; content: string; reasoning?: string }>;
 }

@@ -6,22 +6,12 @@ import SpecForm from '../components/SpecForm.tsx';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>autoprompter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
   </head>
-  <body>
-    <main>
-      <SpecForm client:load />
-    </main>
+  <body class="font-sans m-0">
+    <SpecForm client:load />
   </body>
 </html>
-<style>
-  body {
-    margin: 0;
-    font-family: system-ui, sans-serif;
-    background: #f9fafb;
-  }
-  main {
-    max-width: 640px;
-    margin: 2rem auto;
-    padding: 0 1rem;
-  }
-</style>

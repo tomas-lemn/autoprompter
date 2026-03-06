@@ -29,6 +29,48 @@ export function saveHistoryEntry(entry: HistoryEntry): void {
   }
 }
 
+interface HistoryGroup {
+  label: string;
+  entries: HistoryEntry[];
+}
+
+function groupByTimePeriod(entries: HistoryEntry[]): HistoryGroup[] {
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const yesterdayStart = new Date(todayStart);
+  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+  const weekAgoStart = new Date(todayStart);
+  weekAgoStart.setDate(weekAgoStart.getDate() - 7);
+
+  const today: HistoryEntry[] = [];
+  const yesterday: HistoryEntry[] = [];
+  const prevWeek: HistoryEntry[] = [];
+  const older: HistoryEntry[] = [];
+
+  for (const entry of entries) {
+    if (entry.timestamp >= todayStart.getTime()) {
+      today.push(entry);
+    } else if (entry.timestamp >= yesterdayStart.getTime()) {
+      yesterday.push(entry);
+    } else if (entry.timestamp >= weekAgoStart.getTime()) {
+      prevWeek.push(entry);
+    } else {
+      older.push(entry);
+    }
+  }
+
+  const groups: HistoryGroup[] = [];
+  if (today.length) groups.push({ label: 'Today', entries: today });
+  if (yesterday.length) groups.push({ label: 'Yesterday', entries: yesterday });
+  if (prevWeek.length) groups.push({ label: 'Previous 7 Days', entries: prevWeek });
+  if (older.length) groups.push({ label: 'Older', entries: older });
+  return groups;
+}
+
+function truncate(text: string, max: number): string {
+  return text.length > max ? text.slice(0, max) + '...' : text;
+}
+
 interface HistoryDrawerProps {
   open: boolean;
   onClose: () => void;
@@ -38,79 +80,63 @@ export default function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
   if (!open) return null;
 
   const history = loadHistory();
+  const groups = groupByTimePeriod(history);
 
   return (
     <>
+      {/* Backdrop */}
       <div
-        style={{
-          position: 'fixed',
-          inset: '0',
-          background: 'rgba(0,0,0,0.3)',
-          zIndex: 100,
-        }}
+        class="fixed inset-0 bg-black/40 z-[100]"
         onClick={onClose}
       />
-      <div
-        style={{
-          position: 'fixed',
-          top: '0',
-          right: '0',
-          width: '300px',
-          height: '100vh',
-          background: '#ffffff',
-          boxShadow: '-2px 0 8px rgba(0,0,0,0.15)',
-          zIndex: 101,
-          overflowY: 'auto',
-          padding: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>History</h2>
+
+      {/* Drawer panel */}
+      <div class="fixed top-0 right-0 h-screen w-[360px] bg-white shadow-2xl z-[101] flex flex-col">
+        {/* Header */}
+        <div class="p-6 border-b border-outline/10 flex items-center justify-between">
+          <h2 class="text-2xl font-bold text-on-surface flex items-center gap-2">
+            <span class="material-symbols-outlined">history</span>
+            History
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#6b7280',
-              fontSize: '1.25rem',
-              lineHeight: 1,
-              cursor: 'pointer',
-              padding: 0,
-              opacity: 0.8,
-            }}
+            class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-black/5 text-on-surface-variant transition-colors"
             aria-label="Close history"
           >
-            ×
+            <span class="material-symbols-outlined">close</span>
           </button>
         </div>
-        {history.length === 0 ? (
-          <p style={{ color: '#6b7280', fontSize: '0.9rem' }}>No history yet.</p>
-        ) : (
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {history.map(entry => (
-              <li
-                key={entry.session_id}
-                onClick={() => { window.location.href = '/chat?session=' + entry.session_id; }}
-                style={{
-                  cursor: 'pointer',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '4px',
-                  fontSize: '0.875rem',
-                  color: '#374151',
-                  borderBottom: '1px solid #f3f4f6',
-                }}
-              >
-                {new Date(entry.timestamp).toLocaleString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </li>
-            ))}
-          </ul>
-        )}
+
+        {/* Content */}
+        <div class="flex-1 overflow-y-auto p-4">
+          {history.length === 0 ? (
+            <p class="text-on-surface-variant text-sm px-4 py-8 text-center">No history yet.</p>
+          ) : (
+            groups.map(group => (
+              <div key={group.label}>
+                <div class="px-4 py-3 text-xs font-bold uppercase tracking-wider text-primary mt-2">
+                  {group.label}
+                </div>
+                {group.entries.map(entry => (
+                  <button
+                    key={entry.session_id}
+                    type="button"
+                    onClick={() => { window.location.href = '/chat?session=' + entry.session_id; }}
+                    class="w-full text-left p-4 rounded-xl hover:bg-black/5 transition-colors border border-transparent hover:border-outline/10 flex flex-col gap-1 cursor-pointer"
+                  >
+                    <span class="font-medium text-on-surface text-sm">
+                      {truncate(entry.mission || 'Untitled Agent', 50)}
+                    </span>
+                    <span class="text-xs text-on-surface-variant truncate w-full">
+                      Input: {truncate(entry.input_description, 30)} · Output: {truncate(entry.output_description, 30)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </>
   );

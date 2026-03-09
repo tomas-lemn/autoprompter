@@ -80,6 +80,23 @@ function createUpdatedHistoryEntry(
   };
 }
 
+function isPendingAgentName(entry: HistoryEntry): boolean {
+  return typeof entry.agent_name === 'string' && entry.agent_name.trim() === '';
+}
+
+function PendingAgentName() {
+  return (
+    <span class="inline-flex items-center gap-3 align-middle">
+      <span>Generating agent name</span>
+      <span aria-hidden="true" class="pending-dots inline-flex items-center gap-1">
+        <span class="w-2.5 h-2.5 rounded-full bg-primary/50 block" />
+        <span class="w-2.5 h-2.5 rounded-full bg-primary/60 block" />
+        <span class="w-2.5 h-2.5 rounded-full bg-primary/70 block" />
+      </span>
+    </span>
+  );
+}
+
 function StructuredCard({
   values,
   accent,
@@ -359,7 +376,7 @@ export default function ChatApp() {
           <div class="rounded-3xl border border-outline/10 bg-white/80 p-6 shadow-sm">
             <p class="m-0 text-xs font-bold uppercase tracking-[0.24em] text-primary">Agent ready</p>
             <h2 class="m-0 mt-2 text-2xl font-bold text-on-surface">
-              {getHistoryEntryLabel(historyEntry, 'Your new agent')}
+              {isPendingAgentName(historyEntry) ? <PendingAgentName /> : getHistoryEntryLabel(historyEntry, 'Your new agent')}
             </h2>
             <p class="m-0 mt-3 text-sm leading-relaxed text-on-surface">
               {historyEntry.mission}
@@ -385,7 +402,7 @@ export default function ChatApp() {
             <p class="m-0 text-[11px] font-bold uppercase tracking-[0.22em] text-primary">Active agent</p>
             <div class="mt-2 flex flex-col gap-1">
               <p class="m-0 text-lg font-semibold text-on-surface">
-                {getHistoryEntryLabel(historyEntry, 'Your new agent')}
+                {isPendingAgentName(historyEntry) ? <PendingAgentName /> : getHistoryEntryLabel(historyEntry, 'Your new agent')}
               </p>
               <p class="m-0 text-sm leading-relaxed text-on-surface-variant">
                 {historyEntry.mission}

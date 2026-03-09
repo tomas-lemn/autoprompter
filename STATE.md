@@ -78,7 +78,7 @@ Once the mission is entered, the primary action switches to `Create Agent`.
 Submitting the wizard redirects to `/chat?session=<id>`. The initial chat state is now schema-aware. Instead of an empty message list with a freeform composer, the page shows:
 
 - an `Agent ready` summary card
-- a pending title placeholder while the agent name has not been generated yet
+- a pending title placeholder with animated suspense dots while the agent name has not been generated yet
 - the full mission as secondary context beneath the placeholder
 - the input schema
 - the output schema
@@ -144,7 +144,7 @@ Observed directly in the running app:
 - The primary creation flow is now schema-driven instead of description-driven
 - Input and output steps reuse the same schema editor component
 - Agent names are generated from the mission on the first successful chat response
-- Before that first response, chat shows `Generating agent name...` instead of reusing the mission as the primary title
+- Before that first response, chat shows `Generating agent name` with animated suspense dots instead of reusing the mission as the primary title
 - After the first response, chat keeps a compact agent banner so the generated name stays visible
 - Chat input is form-based and typed from the input schema
 - Responses render as generic structured cards rather than bespoke templates

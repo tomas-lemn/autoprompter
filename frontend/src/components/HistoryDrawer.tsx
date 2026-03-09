@@ -1,29 +1,104 @@
 import { useEffect, useState } from 'preact/hooks';
 
+import type { AgentField, StructuredValues } from '../lib/agent-schema';
+import { summarizeSchema } from '../lib/agent-schema';
+
 const HISTORY_KEY = 'autoprompter_history';
 const MAX_ENTRIES = 20;
 
+export interface HistoryMessage {
+  role: 'user' | 'agent';
+  content?: string;
+  structured?: Record<string, unknown>;
+  reasoning?: string;
+}
+
 export interface HistoryEntry {
   session_id: string;
-  input_description: string;
-  output_description: string;
+  input_fields: AgentField[];
+  output_fields: AgentField[];
   mission: string;
   timestamp: number;
   updated_at?: number;
   title?: string;
-  messages: Array<{ role: 'user' | 'agent'; content: string; reasoning?: string }>;
+  messages: HistoryMessage[];
+  input_description?: string;
+  output_description?: string;
+}
+
+function createLegacyField(name: string, description: string): AgentField {
+  return {
+    name,
+    type: 'string',
+    description: description || 'Legacy field',
+  };
+}
+
+function normalizeMessage(message: unknown): HistoryMessage | null {
+  if (!message || typeof message !== 'object') return null;
+  const raw = message as {
+    role?: string;
+    content?: unknown;
+    structured?: unknown;
+    reasoning?: unknown;
+  };
+  if (raw.role !== 'user' && raw.role !== 'agent') return null;
+
+  if (typeof raw.content === 'string') {
+    return {
+      role: raw.role,
+      content: raw.content,
+      structured: raw.structured && typeof raw.structured === 'object'
+        ? raw.structured as Record<string, unknown>
+        : undefined,
+      reasoning: typeof raw.reasoning === 'string' ? raw.reasoning : undefined,
+    };
+  }
+
+  if (raw.content && typeof raw.content === 'object') {
+    return {
+      role: raw.role,
+      structured: raw.content as Record<string, unknown>,
+      reasoning: typeof raw.reasoning === 'string' ? raw.reasoning : undefined,
+    };
+  }
+
+  if (raw.structured && typeof raw.structured === 'object') {
+    return {
+      role: raw.role,
+      structured: raw.structured as Record<string, unknown>,
+      reasoning: typeof raw.reasoning === 'string' ? raw.reasoning : undefined,
+    };
+  }
+
+  return {
+    role: raw.role,
+    content: '',
+    reasoning: typeof raw.reasoning === 'string' ? raw.reasoning : undefined,
+  };
 }
 
 function normalizeHistoryEntry(entry: Partial<HistoryEntry>): HistoryEntry {
+  const inputFields = Array.isArray(entry.input_fields) && entry.input_fields.length > 0
+    ? entry.input_fields
+    : [createLegacyField('agent_input', entry.input_description ?? 'Legacy input description')];
+  const outputFields = Array.isArray(entry.output_fields) && entry.output_fields.length > 0
+    ? entry.output_fields
+    : [createLegacyField('agent_output', entry.output_description ?? 'Legacy output description')];
+
   return {
     session_id: entry.session_id ?? '',
-    input_description: entry.input_description ?? '',
-    output_description: entry.output_description ?? '',
+    input_fields: inputFields,
+    output_fields: outputFields,
     mission: entry.mission ?? '',
     timestamp: entry.timestamp ?? Date.now(),
     updated_at: entry.updated_at ?? entry.timestamp ?? Date.now(),
     title: entry.title ?? '',
-    messages: Array.isArray(entry.messages) ? entry.messages : [],
+    messages: Array.isArray(entry.messages)
+      ? entry.messages.map(normalizeMessage).filter((message): message is HistoryMessage => message !== null)
+      : [],
+    input_description: entry.input_description ?? '',
+    output_description: entry.output_description ?? '',
   };
 }
 
@@ -108,9 +183,35 @@ function formatRelativeTime(timestamp: number): string {
   }).format(timestamp);
 }
 
+function formatStructuredPreview(value: Record<string, unknown>): string {
+  const firstPair = Object.entries(value)[0];
+  if (!firstPair) return 'Structured response';
+  return `${firstPair[0]}: ${String(firstPair[1])}`;
+}
+
+function getPreview(entry: HistoryEntry): string {
+  const lastMessage = entry.messages[entry.messages.length - 1];
+  if (!lastMessage) return `Input: ${summarizeSchema(entry.input_fields)} · Output: ${summarizeSchema(entry.output_fields)}`;
+  if (lastMessage.content) return lastMessage.content;
+  if (lastMessage.structured) return formatStructuredPreview(lastMessage.structured);
+  return `Input: ${summarizeSchema(entry.input_fields)} · Output: ${summarizeSchema(entry.output_fields)}`;
+}
+
 interface HistoryDrawerProps {
   open: boolean;
   onClose: () => void;
+}
+
+export function stringifyHistoryMessageContent(message: HistoryMessage): string {
+  if (message.structured) return JSON.stringify(message.structured, null, 2);
+  if (message.content) return message.content;
+  return '';
+}
+
+export function formatStructuredMessageTitle(values: StructuredValues): string {
+  const firstPair = Object.entries(values)[0];
+  if (!firstPair) return 'Structured input';
+  return `${firstPair[0]}: ${String(firstPair[1])}`;
 }
 
 export default function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
@@ -195,16 +296,14 @@ export default function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
                       </span>
                     </div>
                     <span class="text-xs text-on-surface-variant truncate w-full">
-                      {entry.messages.length > 0
-                        ? truncate(entry.messages[entry.messages.length - 1].content, 72)
-                        : truncate(`Input: ${entry.input_description} · Output: ${entry.output_description}`, 72)}
+                      {truncate(getPreview(entry), 72)}
                     </span>
                     <div class="flex items-center gap-2 text-[11px] text-on-surface-variant">
                       <span class="inline-flex items-center gap-1 rounded-full bg-primary/8 px-2.5 py-1 text-primary">
                         <span class="material-symbols-outlined text-[14px]">forum</span>
                         {entry.messages.length} messages
                       </span>
-                      <span>{truncate(entry.output_description || 'No output description', 28)}</span>
+                      <span>{truncate(summarizeSchema(entry.output_fields), 28)}</span>
                     </div>
                   </button>
                 ))}

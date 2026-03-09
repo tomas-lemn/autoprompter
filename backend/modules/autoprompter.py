@@ -11,12 +11,12 @@ Usage:
     with dspy.context(lm=my_lm):
         program = AutoPrompter(state_path=None)
         result = program(
-            input_description="A user query about cooking",
-            output_description="A helpful recipe suggestion",
+            input_fields=[AgentField(name="user_query", type="string", description="The user's request")],
+            output_fields=[AgentField(name="answer", type="string", description="The assistant response")],
             mission="You are a cooking assistant.",
-            agent_input="What should I cook tonight?",
+            agent_input={"user_query": "What should I cook tonight?"},
         )
-        print(result.agent_output)
+        print(result.answer)
 
 Save/load (REQ-SYNC-002):
     program.save("autoprompter.json")   # after notebook optimization
@@ -25,16 +25,19 @@ Save/load (REQ-SYNC-002):
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import dspy
 
+from schemas.agent_schema import AgentField
+
 
 def _build_agent_signature(
-    input_description: str,
-    output_description: str,
+    input_fields: list[AgentField],
+    output_fields: list[AgentField],
     mission: str,
 ) -> type:
-    """Build a DSPy Signature class at runtime from spec strings.
+    """Build a DSPy Signature class at runtime from structured field schemas.
 
     Uses the type() metaclass factory pattern because string-based Signature
     construction (dspy.Signature("a -> b")) does NOT support per-field desc=
@@ -43,39 +46,49 @@ def _build_agent_signature(
     to the language model.
 
     The Signature __doc__ (= mission) is used by DSPy's adapter layer as the
-    task instruction. InputField(desc=input_description) and
-    OutputField(desc=output_description) provide per-field guidance to the LM.
+    task instruction. InputField/OutputField descriptions provide the per-field
+    guidance that shapes the prompt sent to the language model.
 
     Args:
-        input_description: Human-readable description of what agent_input contains.
-        output_description: Human-readable description of what agent_output should be.
+        input_fields: Structured input field schema for the agent.
+        output_fields: Structured output field schema for the agent.
         mission: Task instruction for the LM (becomes the Signature docstring).
 
     Returns:
-        A new DSPy Signature class (subclass of dspy.Signature) with two fields:
-        agent_input (InputField) and agent_output (OutputField).
+        A new DSPy Signature class (subclass of dspy.Signature) containing
+        history plus the declared input and output fields.
     """
+    type_map: dict[str, Any] = {"string": str, "number": float, "boolean": bool}
+    annotations: dict[str, Any] = {"history": str}
+    attrs: dict[str, Any] = {
+        "__doc__": mission,
+        "history": dspy.InputField(
+            desc="Prior conversation turns formatted as 'User: ...\nAssistant: ...'. Empty if this is the first message."
+        ),
+    }
+
+    for field in input_fields:
+        annotations[field.name] = type_map[field.type]
+        attrs[field.name] = dspy.InputField(desc=field.description)
+
+    for field in output_fields:
+        annotations[field.name] = type_map[field.type]
+        attrs[field.name] = dspy.OutputField(desc=field.description)
+
+    attrs["__annotations__"] = annotations
     return type(
         "AgentSignature",
         (dspy.Signature,),
-        {
-            "__annotations__": {"history": str, "agent_input": str, "agent_output": str},
-            "__doc__": mission,
-            "history": dspy.InputField(
-                desc="Prior conversation turns formatted as 'User: ...\nAssistant: ...'. Empty if this is the first message."
-            ),
-            "agent_input": dspy.InputField(desc=input_description),
-            "agent_output": dspy.OutputField(desc=output_description),
-        },
+        attrs,
     )
 
 
 class AutoPrompter(dspy.Module):
     """Configuration-agnostic DSPy module for spec-to-agent generation.
 
-    Accepts a three-field spec (input_description, output_description, mission)
-    on each forward() call and dynamically constructs a DSPy Signature at runtime,
-    wraps it in an unoptimized ChainOfThought predictor, and executes a forward pass.
+    Accepts structured input/output schemas plus mission on each forward() call,
+    dynamically constructs a DSPy Signature at runtime, wraps it in an
+    unoptimized ChainOfThought predictor, and executes a forward pass.
 
     No configure calls inside this module. LM must be configured externally.
 
@@ -106,10 +119,10 @@ class AutoPrompter(dspy.Module):
 
     def forward(
         self,
-        input_description: str,
-        output_description: str,
+        input_fields: list[AgentField],
+        output_fields: list[AgentField],
         mission: str,
-        agent_input: str,
+        agent_input: dict[str, str | float | bool],
         history: str = "",
     ) -> dspy.Prediction:
         """Execute a spec-to-agent forward pass.
@@ -120,26 +133,24 @@ class AutoPrompter(dspy.Module):
         (Phase 3 adds per-request agent reuse when needed).
 
         Args:
-            input_description: Description of what agent_input contains.
-                               Sent to the LM as the InputField desc.
-            output_description: Description of the desired agent_output.
-                               Sent to the LM as the OutputField desc.
+            input_fields: Structured schema describing the agent inputs.
+            output_fields: Structured schema describing the desired outputs.
             mission: Task instruction for the LM. Becomes the Signature
                      docstring (used as the system/task instruction by DSPy).
-            agent_input: The actual input value the agent should process.
+            agent_input: The actual input object the agent should process.
             history: Prior conversation turns formatted as alternating
                      "User: ...\nAssistant: ..." lines. Empty string on the
                      first message.
 
         Returns:
             dspy.Prediction with:
-              - result.agent_output (str): the generated agent response
+              - output fields declared in output_fields
               - result.reasoning (str): ChainOfThought's internal reasoning step
 
         Raises:
             RuntimeError (via DSPy): if no LM is configured when forward() runs.
                 Configure the LM externally before calling forward().
         """
-        sig = _build_agent_signature(input_description, output_description, mission)
+        sig = _build_agent_signature(input_fields, output_fields, mission)
         predictor = dspy.ChainOfThought(sig)
-        return predictor(agent_input=agent_input, history=history)
+        return predictor(history=history, **agent_input)

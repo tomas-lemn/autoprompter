@@ -6,22 +6,32 @@ Per 03-CONTEXT.md decisions:
   worker thread while explicitly injecting the configured LM.
   dspy.configure() stores the LM in thread-local storage, so worker threads
   spawned by asyncio.to_thread start without it — dspy.context remedies this.
-- Returns prediction.toDict() — all DSPy Prediction fields (reasoning + agent_output minimum)
+- Returns a stable dict with {output, reasoning?}
 - Unknown session_id → HTTP 404
 - LM timeout → HTTP 504
 - LM API failure → HTTP 502
 """
 from __future__ import annotations
 
+import json
+
 import dspy
 from fastapi import APIRouter, HTTPException, Request
 from litellm.exceptions import APIConnectionError, ServiceUnavailableError
 from litellm.exceptions import Timeout as LMTimeout
 
+from schemas.agent_schema import AgentField
 from schemas.chat import ChatRequest
 from settings import settings
 
 router = APIRouter(prefix="/api/v1", tags=["chat"])
+
+
+def _format_turn_content(content: object) -> str:
+    """Render prior turn content into a stable string for DSPy history."""
+    if isinstance(content, dict):
+        return json.dumps(content, ensure_ascii=True)
+    return str(content)
 
 
 @router.post("/chat")
@@ -34,12 +44,12 @@ async def chat(body: ChatRequest, request: Request) -> dict:
     thread-local storage that is not inherited by worker threads.
 
     Args:
-        body: ChatRequest with session_id and agent_input.
+        body: ChatRequest with session_id and structured agent_input.
         request: FastAPI Request (provides access to app.state).
 
     Returns:
-        dict: prediction.toDict() — all fields from the DSPy Prediction
-              (always includes 'reasoning' and 'agent_output' from ChainOfThought).
+        dict: {output, reasoning?} where output contains the structured fields
+              declared by the session's output schema.
 
     Raises:
         HTTPException 404: session_id not found in app.state.sessions.
@@ -67,9 +77,19 @@ async def chat(body: ChatRequest, request: Request) -> dict:
     # Format prior turns as "User: ...\nAssistant: ..." for the LM.
     prior = spec.get("history", [])
     history_str = "\n".join(
-        f"{'User' if t['role'] == 'user' else 'Assistant'}: {t['content']}"
+        f"{'User' if t['role'] == 'user' else 'Assistant'}: {_format_turn_content(t['content'])}"
         for t in prior
     )
+
+    expected_keys = {field["name"] for field in spec["input_fields"]}
+    if set(body.agent_input) != expected_keys:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": "invalid agent input",
+                "detail": "agent_input keys must exactly match the configured input schema",
+            },
+        )
 
     # Rebuild AutoPrompter per request — cheap (no IO until forward()).
     instance = AutoPrompterClass(state_path=None)
@@ -78,8 +98,8 @@ async def chat(body: ChatRequest, request: Request) -> dict:
     try:
         with dspy.context(lm=lm):
             prediction = instance(
-                input_description=spec["input_description"],
-                output_description=spec["output_description"],
+                input_fields=[AgentField(**field) for field in spec["input_fields"]],
+                output_fields=[AgentField(**field) for field in spec["output_fields"]],
                 mission=spec["mission"],
                 agent_input=body.agent_input,
                 history=history_str,
@@ -103,9 +123,13 @@ async def chat(body: ChatRequest, request: Request) -> dict:
         )
 
     # Persist this turn so the next call has context.
-    spec["history"].append({"role": "user", "content": body.agent_input})
-    spec["history"].append({"role": "assistant", "content": prediction.agent_output})
+    prediction_dict = prediction.toDict()
+    reasoning = prediction_dict.pop("reasoning", None)
 
-    # prediction.toDict() — camelCase, verified in dspy 3.1.3.
-    # Do NOT use dict(prediction) or prediction.to_dict() — neither is the public API.
-    return prediction.toDict()
+    spec["history"].append({"role": "user", "content": body.agent_input})
+    spec["history"].append({"role": "assistant", "content": prediction_dict})
+
+    response = {"output": prediction_dict}
+    if reasoning is not None:
+        response["reasoning"] = reasoning
+    return response

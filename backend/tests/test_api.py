@@ -1,12 +1,4 @@
-"""Integration tests for Phase 3 FastAPI endpoints.
-
-Tests use starlette.testclient.TestClient (sync) — no pytest-asyncio needed.
-No live LM calls are made in this test module: tests cover request routing,
-session storage, 404/422 error handling, and health check response shape.
-
-Live LM tests (POST /chat with real AutoPrompter forward() execution) require
-OPENROUTER_API_KEY and are marked with @pytest.mark.skipif.
-"""
+"""Integration tests for the structured agent FastAPI endpoints."""
 from __future__ import annotations
 
 import os
@@ -18,27 +10,29 @@ from starlette.testclient import TestClient
 from main import app
 
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
+RUN_LIVE_LM_TESTS = os.environ.get("RUN_LIVE_LM_TESTS") == "1"
 
-
-# --------------------------------------------------------------------------- #
-# Fixtures                                                                     #
-# --------------------------------------------------------------------------- #
 
 @pytest.fixture(scope="module")
 def client():
-    """Module-scoped TestClient — lifespan runs once for all tests in this file."""
     with TestClient(app) as c:
         yield c
-        # Clear sessions after module to avoid cross-module contamination
         app.state.sessions.clear()
 
 
-# --------------------------------------------------------------------------- #
-# GET /health                                                                  #
-# --------------------------------------------------------------------------- #
+def agent_payload() -> dict:
+    return {
+        "input_fields": [
+            {"name": "question", "type": "string", "description": "The user's request"},
+        ],
+        "output_fields": [
+            {"name": "answer", "type": "string", "description": "The final response"},
+        ],
+        "mission": "You are a concise assistant.",
+    }
+
 
 def test_health_returns_ok(client: TestClient) -> None:
-    """Health endpoint returns 200 with status=ok and dspy_loaded=True."""
     response = client.get("/health")
     assert response.status_code == 200
     body = response.json()
@@ -46,76 +40,57 @@ def test_health_returns_ok(client: TestClient) -> None:
     assert body["dspy_loaded"] is True
 
 
-# --------------------------------------------------------------------------- #
-# POST /api/v1/agent                                                           #
-# --------------------------------------------------------------------------- #
-
 def test_create_agent_returns_session_id(client: TestClient) -> None:
-    """POST /agent with valid spec returns 200 and a UUID4 session_id string."""
-    response = client.post(
-        "/api/v1/agent",
-        json={
-            "input_description": "A user query about cooking",
-            "output_description": "A helpful recipe suggestion",
-            "mission": "You are a cooking assistant.",
-        },
-    )
+    response = client.post("/api/v1/agent", json=agent_payload())
     assert response.status_code == 200
     body = response.json()
     assert "session_id" in body
-    # Validate the session_id is a valid UUID4 string
     parsed = uuid.UUID(body["session_id"], version=4)
     assert str(parsed) == body["session_id"]
 
 
 def test_create_agent_stores_session(client: TestClient) -> None:
-    """POST /agent stores the spec in app.state.sessions."""
-    response = client.post(
-        "/api/v1/agent",
-        json={
-            "input_description": "A code question",
-            "output_description": "A code answer",
-            "mission": "You are a coding assistant.",
-        },
-    )
+    response = client.post("/api/v1/agent", json=agent_payload())
     assert response.status_code == 200
     session_id = response.json()["session_id"]
     assert session_id in app.state.sessions
     spec = app.state.sessions[session_id]
-    assert spec["input_description"] == "A code question"
-    assert spec["output_description"] == "A code answer"
-    assert spec["mission"] == "You are a coding assistant."
+    assert spec["input_fields"][0]["name"] == "question"
+    assert spec["output_fields"][0]["name"] == "answer"
+    assert spec["mission"] == "You are a concise assistant."
+
+
+def test_create_agent_rejects_duplicate_field_names(client: TestClient) -> None:
+    payload = agent_payload()
+    payload["input_fields"] = [
+        {"name": "question", "type": "string", "description": "The user's request"},
+        {"name": "question", "type": "number", "description": "Duplicate field"},
+    ]
+    response = client.post("/api/v1/agent", json=payload)
+    assert response.status_code == 422
 
 
 def test_create_agent_missing_field_returns_422(client: TestClient) -> None:
-    """POST /agent with missing required field returns 422 (Pydantic auto)."""
     response = client.post(
         "/api/v1/agent",
         json={
-            "input_description": "something",
-            # missing output_description and mission
+            "input_fields": [{"name": "question", "type": "string", "description": "something"}],
         },
     )
     assert response.status_code == 422
 
 
 def test_create_agent_empty_body_returns_422(client: TestClient) -> None:
-    """POST /agent with empty body returns 422."""
     response = client.post("/api/v1/agent", json={})
     assert response.status_code == 422
 
 
-# --------------------------------------------------------------------------- #
-# POST /api/v1/chat                                                            #
-# --------------------------------------------------------------------------- #
-
 def test_chat_unknown_session_returns_404(client: TestClient) -> None:
-    """POST /chat with unknown session_id returns 404 with error key."""
     response = client.post(
         "/api/v1/chat",
         json={
             "session_id": "00000000-0000-0000-0000-000000000000",
-            "agent_input": "hello",
+            "agent_input": {"question": "hello"},
         },
     )
     assert response.status_code == 404
@@ -125,7 +100,6 @@ def test_chat_unknown_session_returns_404(client: TestClient) -> None:
 
 
 def test_chat_missing_agent_input_returns_422(client: TestClient) -> None:
-    """POST /chat with missing agent_input returns 422."""
     response = client.post(
         "/api/v1/chat",
         json={"session_id": "00000000-0000-0000-0000-000000000000"},
@@ -134,22 +108,32 @@ def test_chat_missing_agent_input_returns_422(client: TestClient) -> None:
 
 
 def test_chat_missing_session_id_returns_422(client: TestClient) -> None:
-    """POST /chat with missing session_id returns 422."""
     response = client.post(
         "/api/v1/chat",
-        json={"agent_input": "hello"},
+        json={"agent_input": {"question": "hello"}},
     )
     assert response.status_code == 422
 
 
-# Wave 0: RED until 05-02 adds model field to ChatRequest
+def test_chat_rejects_missing_input_keys(client: TestClient) -> None:
+    agent_resp = client.post("/api/v1/agent", json=agent_payload())
+    session_id = agent_resp.json()["session_id"]
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"session_id": session_id, "agent_input": {}},
+    )
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error"] == "invalid agent input"
+
+
 def test_chat_model_field_optional(client: TestClient) -> None:
-    """POST /chat with model:null returns 404 (not 422) — model field is optional."""
     response = client.post(
         "/api/v1/chat",
         json={
             "session_id": "00000000-0000-0000-0000-000000000000",
-            "agent_input": "hello",
+            "agent_input": {"question": "hello"},
             "model": None,
         },
     )
@@ -159,12 +143,11 @@ def test_chat_model_field_optional(client: TestClient) -> None:
 
 
 def test_chat_with_model_field(client: TestClient) -> None:
-    """POST /chat with a non-null model string returns 404 (not 422) — schema accepts model field."""
     response = client.post(
         "/api/v1/chat",
         json={
             "session_id": "00000000-0000-0000-0000-000000000000",
-            "agent_input": "hello",
+            "agent_input": {"question": "hello"},
             "model": "openrouter/google/gemini-2.0-flash-lite:free",
         },
     )
@@ -174,34 +157,21 @@ def test_chat_with_model_field(client: TestClient) -> None:
 
 
 @pytest.mark.skipif(
-    not OPENROUTER_API_KEY,
-    reason="OPENROUTER_API_KEY not set — skipping live LM test",
+    not OPENROUTER_API_KEY or not RUN_LIVE_LM_TESTS,
+    reason="RUN_LIVE_LM_TESTS=1 and OPENROUTER_API_KEY are required for live LM tests",
 )
-def test_chat_live_lm_returns_prediction(client: TestClient) -> None:
-    """POST /chat with valid session_id returns 200 with agent_output (live LM).
-
-    This test requires OPENROUTER_API_KEY in environment. It creates an agent
-    session then sends a chat message and verifies the prediction shape.
-    """
-    # Create session
-    agent_resp = client.post(
-        "/api/v1/agent",
-        json={
-            "input_description": "A simple math question",
-            "output_description": "A numeric answer with brief explanation",
-            "mission": "You are a math tutor.",
-        },
-    )
+def test_chat_live_lm_returns_structured_prediction(client: TestClient) -> None:
+    agent_resp = client.post("/api/v1/agent", json=agent_payload())
     assert agent_resp.status_code == 200
     session_id = agent_resp.json()["session_id"]
 
-    # Chat with the session
     chat_resp = client.post(
         "/api/v1/chat",
-        json={"session_id": session_id, "agent_input": "What is 2 + 2?"},
+        json={"session_id": session_id, "agent_input": {"question": "What is 2 + 2?"}},
     )
     assert chat_resp.status_code == 200
     body = chat_resp.json()
-    assert "agent_output" in body, f"Missing agent_output in: {body}"
-    assert isinstance(body["agent_output"], str)
-    assert len(body["agent_output"]) > 0
+    assert "output" in body, f"Missing output in: {body}"
+    assert "answer" in body["output"], f"Missing answer in: {body}"
+    assert isinstance(body["output"]["answer"], str)
+    assert len(body["output"]["answer"]) > 0

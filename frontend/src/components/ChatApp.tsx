@@ -1,12 +1,22 @@
-import { useState, useEffect, useRef } from 'preact/hooks';
-import { sendMessage, ApiError } from '../lib/api';
-import HistoryDrawer, { loadHistory, saveHistoryEntry, type HistoryEntry } from './HistoryDrawer';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
-interface Message {
+import { sendMessage, ApiError } from '../lib/api';
+import {
+  coerceStructuredValue,
+  formatFieldLabel,
+  type StructuredValues,
+} from '../lib/agent-schema';
+import HistoryDrawer, {
+  formatStructuredMessageTitle,
+  loadHistory,
+  saveHistoryEntry,
+  stringifyHistoryMessageContent,
+  type HistoryEntry,
+  type HistoryMessage,
+} from './HistoryDrawer';
+
+interface Message extends HistoryMessage {
   id: number;
-  role: 'user' | 'agent';
-  content: string;
-  reasoning?: string;
   pending?: boolean;
 }
 
@@ -19,7 +29,7 @@ function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void 
   useEffect(() => {
     const timer = setTimeout(onDismiss, 5000);
     return () => clearTimeout(timer);
-  }, [toast.id]);
+  }, [toast.id, onDismiss]);
 
   return (
     <div class="flex items-center justify-between gap-3 bg-error text-white rounded-xl px-4 py-3 text-sm font-medium">
@@ -36,10 +46,48 @@ function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void 
   );
 }
 
+function createDraftValues(entry: HistoryEntry | null): Record<string, string> {
+  if (!entry) return {};
+  return Object.fromEntries(entry.input_fields.map(field => [field.name, '']));
+}
+
+function renderValue(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return JSON.stringify(value, null, 2);
+}
+
+function StructuredCard({
+  values,
+  accent,
+}: {
+  values: Record<string, unknown>;
+  accent: 'user' | 'agent';
+}) {
+  return (
+    <div class={`rounded-xl px-5 py-4 shadow-sm flex flex-col gap-3 ${
+      accent === 'user'
+        ? 'bg-primary text-white rounded-br-sm'
+        : 'bg-surface-container text-on-surface rounded-bl-sm'
+    }`}>
+      {Object.entries(values).map(([key, value]) => (
+        <div key={key} class="flex flex-col gap-1">
+          <span class={`text-xs font-bold uppercase tracking-[0.18em] ${
+            accent === 'user' ? 'text-white/70' : 'text-on-surface-variant'
+          }`}>
+            {formatFieldLabel(key)}
+          </span>
+          <p class="m-0 whitespace-pre-wrap break-words leading-relaxed">{renderValue(value)}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function ChatApp() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
+  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -47,9 +95,7 @@ export default function ChatApp() {
   const [historyEntry, setHistoryEntry] = useState<HistoryEntry | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Session initialization — redirect to / if no session param
   useEffect(() => {
     const session = new URLSearchParams(window.location.search).get('session');
     if (!session) {
@@ -57,38 +103,35 @@ export default function ChatApp() {
       return;
     }
     setSessionId(session);
-    // Restore messages from localStorage if history entry exists
     try {
       const history = loadHistory();
-      const entry = history.find(h => h.session_id === session);
-      setHistoryEntry(entry ?? null);
+      const entry = history.find(h => h.session_id === session) ?? null;
+      setHistoryEntry(entry);
+      setDraftValues(createDraftValues(entry));
       if (entry?.messages?.length) {
-        setMessages(entry.messages.map((m, i) => ({ ...m, id: i })));
+        setMessages(entry.messages.map((message, index) => ({ ...message, id: index })));
       }
-    } catch { /* ignore corrupt localStorage */ }
+    } catch {
+      /* ignore corrupt localStorage */
+    }
   }, []);
 
-  // Auto-scroll to latest message
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    textarea.style.height = '0px';
-    const nextHeight = Math.min(textarea.scrollHeight, 180);
-    textarea.style.height = `${nextHeight}px`;
-  }, [input]);
-
-  // Guard: redirect is in progress, render nothing
   if (sessionId === null) return null;
 
   const persistMessages = (nextMessages: Message[]) => {
     if (!historyEntry || !sessionId) return;
     const persisted = nextMessages
       .filter(message => !message.pending)
-      .map(({ role, content, reasoning }) => ({ role, content, reasoning }));
+      .map(({ role, content, structured, reasoning }) => ({
+        role,
+        content,
+        structured,
+        reasoning,
+      }));
     const nextEntry: HistoryEntry = {
       ...historyEntry,
       updated_at: Date.now(),
@@ -99,16 +142,35 @@ export default function ChatApp() {
     saveHistoryEntry(nextEntry);
   };
 
-  const starterPrompts = historyEntry ? [
-    `Use this mission: "${historyEntry.mission}". What would a strong first answer look like?`,
-    `Given this input type: "${historyEntry.input_description}", what details should I include for the best output?`,
-    `Produce a response in the format described here: "${historyEntry.output_description}".`,
-  ] : [];
+  const setFieldValue = (name: string, value: string) => {
+    setDraftValues(prev => ({ ...prev, [name]: value }));
+  };
+
+  const isDraftComplete = historyEntry
+    ? historyEntry.input_fields.every((field) => {
+      const value = draftValues[field.name] ?? '';
+      if (field.type === 'boolean') return value === 'true' || value === 'false';
+      if (field.type === 'number') return value.trim() !== '' && !Number.isNaN(Number(value));
+      return value.trim() !== '';
+    })
+    : false;
 
   const handleSend = async () => {
-    const text = input.trim();
-    if (!text || loading || !sessionId) return;
-    const userMsg: Message = { id: Date.now(), role: 'user', content: text };
+    if (!historyEntry || loading || !sessionId || !isDraftComplete) return;
+
+    const payload = Object.fromEntries(
+      historyEntry.input_fields.map(field => [
+        field.name,
+        coerceStructuredValue(field.type, draftValues[field.name] ?? ''),
+      ]),
+    ) as StructuredValues;
+
+    const userMsg: Message = {
+      id: Date.now(),
+      role: 'user',
+      structured: payload,
+      content: formatStructuredMessageTitle(payload),
+    };
     const pendingId = Date.now() + 1;
     const pendingMsg: Message = {
       id: pendingId,
@@ -121,14 +183,17 @@ export default function ChatApp() {
       persistMessages(nextMessages);
       return nextMessages;
     });
-    setInput('');
+    setDraftValues(createDraftValues(historyEntry));
     setLoading(true);
     try {
-      const res = await sendMessage({ session_id: sessionId, agent_input: text });
+      const res = await sendMessage({ session_id: sessionId, agent_input: payload });
       const agentMsg: Message = {
         id: pendingId,
         role: 'agent',
-        content: res.agent_output,
+        structured: res.output,
+        content: Object.keys(res.output).length === 1
+          ? renderValue(Object.values(res.output)[0])
+          : 'Structured response',
         reasoning: res.reasoning,
       };
       setMessages(prev => {
@@ -148,19 +213,23 @@ export default function ChatApp() {
             const entry = loadHistory().find(h => h.session_id === sessionId);
             if (entry) {
               localStorage.setItem('autoprompter_recreate_spec', JSON.stringify({
-                input_description: entry.input_description,
-                output_description: entry.output_description,
+                input_fields: entry.input_fields,
+                output_fields: entry.output_fields,
                 mission: entry.mission,
               }));
               localStorage.setItem('autoprompter_recreate_notice', 'restored');
             }
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
           setToast({ id: Date.now(), text: 'Session expired — the server may have restarted' });
           setSessionExpired(true);
         } else if (err.status === 502) {
           setToast({ id: Date.now(), text: 'The AI model is unavailable — try again' });
         } else if (err.status === 504) {
           setToast({ id: Date.now(), text: 'Request timed out — try again' });
+        } else if (err.status === 422) {
+          setToast({ id: Date.now(), text: 'Complete every input field before sending' });
         } else {
           setToast({ id: Date.now(), text: err.message });
         }
@@ -174,20 +243,21 @@ export default function ChatApp() {
 
   function exportConversation(): void {
     if (!messages.length) return;
-    const lines = messages.filter(m => !m.pending).map(m =>
-      `${m.role === 'user' ? 'User' : 'Agent'}: ${m.content}`
-    ).join('\n\n');
+    const lines = messages
+      .filter(message => !message.pending)
+      .map(message => `${message.role === 'user' ? 'User' : 'Agent'}:\n${stringifyHistoryMessageContent(message)}`)
+      .join('\n\n');
     const blob = new Blob([lines], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `autoprompter-${Date.now()}.txt`;
-    a.click();
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `autoprompter-${Date.now()}.txt`;
+    anchor.click();
     URL.revokeObjectURL(url);
   }
 
   return (
-    <div class="flex flex-col h-screen max-w-4xl mx-auto w-full">
+    <div class="flex flex-col h-screen max-w-5xl mx-auto w-full">
       <style>{`
         @media (prefers-reduced-motion: no-preference) {
           .pending-dots span {
@@ -215,7 +285,6 @@ export default function ChatApp() {
         }
       `}</style>
 
-      {/* Header */}
       <header class="flex items-center justify-between px-6 py-4 border-b border-outline bg-white sticky top-0 z-10 shadow-sm">
         <div class="flex items-center gap-3">
           <span class="material-symbols-outlined text-primary text-2xl">smart_toy</span>
@@ -254,14 +323,12 @@ export default function ChatApp() {
         </div>
       </header>
 
-      {/* Toast */}
       {toast && (
         <div class="px-6 py-3 bg-white border-b border-outline">
           <Toast toast={toast} onDismiss={() => setToast(null)} />
         </div>
       )}
 
-      {/* Recreate agent banner — shown on session expiry */}
       {sessionExpired && (
         <div class="px-6 py-3 bg-warning/10 border-b border-warning/30">
           <p class="m-0 mb-2 text-sm text-on-surface">
@@ -277,8 +344,7 @@ export default function ChatApp() {
         </div>
       )}
 
-      {/* Message list */}
-      <div class="flex-1 overflow-y-auto px-4 py-6 flex flex-col gap-6 pb-32">
+      <div class="flex-1 overflow-y-auto px-4 py-6 flex flex-col gap-6 pb-48">
         {messages.length === 0 && historyEntry && (
           <div class="rounded-3xl border border-outline/10 bg-white/80 p-6 shadow-sm">
             <p class="m-0 text-xs font-bold uppercase tracking-[0.24em] text-primary">Agent ready</p>
@@ -286,21 +352,16 @@ export default function ChatApp() {
               {historyEntry.title || historyEntry.mission || 'Your new agent'}
             </h2>
             <p class="m-0 mt-3 text-sm leading-relaxed text-on-surface-variant">
-              This agent takes in {historyEntry.input_description.toLowerCase()} and aims to produce {historyEntry.output_description.toLowerCase()}.
+              Fill in the structured input form below. This agent expects {historyEntry.input_fields.length} input field{historyEntry.input_fields.length === 1 ? '' : 's'} and returns {historyEntry.output_fields.length} output field{historyEntry.output_fields.length === 1 ? '' : 's'}.
             </p>
-            <div class="mt-5">
-              <p class="m-0 text-xs font-bold uppercase tracking-[0.22em] text-on-surface-variant">Try one of these</p>
-              <div class="mt-3 flex flex-col gap-2">
-                {starterPrompts.map(prompt => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => setInput(prompt)}
-                    class="rounded-2xl border border-outline/10 bg-surface-container/50 px-4 py-3 text-left text-sm text-on-surface hover:border-primary/20 hover:bg-primary/5 transition-colors cursor-pointer"
-                  >
-                    {prompt}
-                  </button>
-                ))}
+            <div class="mt-5 grid gap-4 md:grid-cols-2">
+              <div class="rounded-2xl border border-outline/10 bg-surface-container/40 p-4">
+                <p class="m-0 text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant">Input schema</p>
+                <p class="m-0 mt-2 text-sm text-on-surface">{historyEntry.input_fields.map(field => `${field.name} (${field.type})`).join(', ')}</p>
+              </div>
+              <div class="rounded-2xl border border-outline/10 bg-surface-container/40 p-4">
+                <p class="m-0 text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant">Output schema</p>
+                <p class="m-0 mt-2 text-sm text-on-surface">{historyEntry.output_fields.map(field => `${field.name} (${field.type})`).join(', ')}</p>
               </div>
             </div>
           </div>
@@ -308,20 +369,22 @@ export default function ChatApp() {
 
         {messages.map(msg => (
           msg.role === 'user' ? (
-            /* User message */
             <div key={msg.id} class="flex items-end gap-3 justify-end w-full">
-              <div class="flex flex-col gap-1 items-end max-w-[75%]">
+              <div class="flex flex-col gap-1 items-end max-w-[80%]">
                 <span class="text-xs text-on-surface-variant mr-2">You</span>
-                <div class="bg-primary text-white px-5 py-3 rounded-xl rounded-br-sm shadow-sm">
-                  <p class="m-0 leading-relaxed whitespace-pre-wrap">{msg.content}</p>
-                </div>
+                {msg.structured ? (
+                  <StructuredCard values={msg.structured} accent="user" />
+                ) : (
+                  <div class="bg-primary text-white px-5 py-3 rounded-xl rounded-br-sm shadow-sm">
+                    <p class="m-0 leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                  </div>
+                )}
               </div>
               <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold shrink-0 text-sm">
                 U
               </div>
             </div>
           ) : (
-            /* Agent message */
             <div key={msg.id} class="flex items-end gap-3 w-full">
               <div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface shrink-0 border border-outline">
                 <span class="material-symbols-outlined text-[20px]">smart_toy</span>
@@ -338,6 +401,8 @@ export default function ChatApp() {
                       </div>
                       <span class="text-sm font-medium">Thinking...</span>
                     </div>
+                  ) : msg.structured ? (
+                    <StructuredCard values={msg.structured} accent="agent" />
                   ) : (
                     <p class="m-0 leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                   )}
@@ -366,41 +431,56 @@ export default function ChatApp() {
         <div ref={bottomRef} />
       </div>
 
-      {/* Input area */}
       <footer class="sticky bottom-0 bg-white border-t border-outline p-4 z-20">
-        <div class="max-w-4xl mx-auto flex items-end gap-3 relative">
-          <div class="relative w-full">
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
-              onKeyDown={(e: KeyboardEvent) => {
-                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
-              }}
-              disabled={loading}
-              placeholder="Type a message to the agent..."
-              rows={3}
-              class="w-full bg-surface-container border-none focus:ring-2 focus:ring-primary rounded-xl px-4 py-3 text-on-surface placeholder:text-on-surface-variant/50 resize-none min-h-[80px] max-h-[180px] font-sans overflow-y-auto"
-            />
-            <div class="absolute bottom-2 right-2 flex items-center gap-2">
-              <button
-                type="button"
-                class="p-2 text-on-surface-variant hover:text-primary transition-colors rounded-full hover:bg-white/50 bg-transparent border-none cursor-pointer"
-                title="Attach file"
-                disabled
-              >
-                <span class="material-symbols-outlined text-[20px]">attach_file</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSend}
-                disabled={loading || !input.trim()}
-                class="min-w-[42px] p-2 bg-primary text-white rounded-full hover:bg-primary/90 transition-colors shadow-sm flex items-center justify-center gap-2 border-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <span class="material-symbols-outlined text-[20px]">{loading ? 'hourglass_top' : 'send'}</span>
-                {loading && <span class="text-xs font-semibold pr-1">Sending</span>}
-              </button>
+        <div class="max-w-5xl mx-auto space-y-4">
+          {historyEntry && (
+            <div class="grid gap-4 md:grid-cols-2">
+              {historyEntry.input_fields.map(field => (
+                <label key={field.name} class="flex flex-col gap-2">
+                  <span class="text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant">
+                    {field.name} · {field.type}
+                  </span>
+                  {field.type === 'boolean' ? (
+                    <select
+                      value={draftValues[field.name] ?? ''}
+                      onChange={(event) => setFieldValue(field.name, (event.target as HTMLSelectElement).value)}
+                      disabled={loading}
+                      class="h-14 rounded-2xl bg-surface-container border border-outline/10 px-4 text-on-surface outline-none focus:border-primary"
+                    >
+                      <option value="">Select true or false</option>
+                      <option value="true">True</option>
+                      <option value="false">False</option>
+                    </select>
+                  ) : (
+                    <input
+                      type={field.type === 'number' ? 'number' : 'text'}
+                      value={draftValues[field.name] ?? ''}
+                      onInput={(event) => setFieldValue(field.name, (event.target as HTMLInputElement).value)}
+                      disabled={loading}
+                      placeholder={field.description}
+                      class="h-14 rounded-2xl bg-surface-container border border-outline/10 px-4 text-on-surface outline-none focus:border-primary"
+                    />
+                  )}
+                </label>
+              ))}
             </div>
+          )}
+
+          <div class="flex items-center justify-between gap-4">
+            {historyEntry && (
+              <p class="m-0 text-sm text-on-surface-variant">
+                Expected output: {historyEntry.output_fields.map(field => `${field.name} (${field.type})`).join(', ')}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={handleSend}
+              disabled={loading || !isDraftComplete}
+              class="min-w-[160px] px-6 py-3 bg-primary text-white rounded-full hover:bg-primary/90 transition-colors shadow-sm flex items-center justify-center gap-2 border-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <span class="material-symbols-outlined text-[20px]">{loading ? 'hourglass_top' : 'send'}</span>
+              <span class="font-semibold">{loading ? 'Sending' : 'Send'}</span>
+            </button>
           </div>
         </div>
         <div class="text-center mt-2 text-xs text-on-surface-variant/60">

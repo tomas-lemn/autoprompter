@@ -5,15 +5,14 @@
  * Backend URL is set in .env: PUBLIC_API_URL=http://localhost:8000
  */
 
-const API_BASE_URL = import.meta.env.PUBLIC_API_URL ?? "http://localhost:8000";
+import type { AgentField, StructuredValues } from './agent-schema';
 
-// ── Request / Response types ──────────────────────────────────────────────────
+const API_BASE_URL = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8000';
 
 export interface CreateAgentRequest {
-  input_description: string;
-  output_description: string;
+  input_fields: AgentField[];
+  output_fields: AgentField[];
   mission: string;
-  model?: string;  // chosen model slug (optional)
 }
 
 export interface CreateAgentResponse {
@@ -22,17 +21,14 @@ export interface CreateAgentResponse {
 
 export interface ChatRequest {
   session_id: string;
-  agent_input: string;
-  model?: string;  // per-request model override (optional)
+  agent_input: StructuredValues;
+  model?: string;
 }
 
 export interface ChatResponse {
-  agent_output: string;
+  output: Record<string, unknown>;
   reasoning?: string;
-  [key: string]: unknown;
 }
-
-// ── Error class ───────────────────────────────────────────────────────────────
 
 /**
  * Thrown for any unsuccessful API call.
@@ -41,22 +37,20 @@ export interface ChatResponse {
 export class ApiError extends Error {
   constructor(public readonly status: number | null, message: string) {
     super(message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
   }
 }
-
-// ── Private fetch helper ──────────────────────────────────────────────────────
 
 async function apiFetch<T>(url: string, body: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(null, "Network error — check your connection");
+    throw new ApiError(null, 'Network error — check your connection');
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
@@ -66,22 +60,12 @@ async function apiFetch<T>(url: string, body: unknown): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-// ── Public API functions ──────────────────────────────────────────────────────
-
-/**
- * Create a new agent session.
- * Calls POST /api/v1/agent and returns the session_id on success.
- */
 export async function createAgent(
   spec: CreateAgentRequest
 ): Promise<CreateAgentResponse> {
   return apiFetch<CreateAgentResponse>(`${API_BASE_URL}/api/v1/agent`, spec);
 }
 
-/**
- * Send a message to an existing agent session.
- * Calls POST /api/v1/chat and returns agent_output (plus optional reasoning) on success.
- */
 export async function sendMessage(req: ChatRequest): Promise<ChatResponse> {
   return apiFetch<ChatResponse>(`${API_BASE_URL}/api/v1/chat`, req);
 }

@@ -1,36 +1,43 @@
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+
 import { createAgent, ApiError, type CreateAgentRequest } from '../lib/api';
+import {
+  createEmptyField,
+  type AgentField,
+  summarizeSchema,
+  validateFieldList,
+} from '../lib/agent-schema';
 import HistoryDrawer, { loadHistory, saveHistoryEntry, type HistoryEntry } from './HistoryDrawer';
+import SchemaEditor from './SchemaEditor';
 
 const STEPS = [
   {
-    field: 'input_description' as const,
+    field: 'input_fields' as const,
+    kind: 'schema' as const,
     stepLabel: 'STEP 1 OF 3',
     title: 'Create an Agent',
     sidebarTitle: 'Input description',
     sidebarSubtitle: 'Define the source data',
     subtitle: 'Define your agent... Create custom AI agents with input, output, and mission descriptions.',
     fieldLabel: 'INPUT DESCRIPTION',
-    placeholder: 'Describe what the agent should receive as input',
-    hint: 'Press Enter for next step',
-    helper: 'Be concrete about the raw material the agent receives: a brief, transcript, support ticket, notes, or dataset.',
-    tip: '"A great agent starts with clear expectations. Think about exactly what information your agent will process first."',
+    helper: 'Define the exact input fields your agent should receive so the model has a stable schema to work from.',
+    tip: '"Structured inputs help the agent process data more reliably. Define specific fields and their types to guide the agent\'s understanding."',
   },
   {
-    field: 'output_description' as const,
+    field: 'output_fields' as const,
+    kind: 'schema' as const,
     stepLabel: 'STEP 2 OF 3',
     title: 'Shape the final result',
     sidebarTitle: 'Output description',
     sidebarSubtitle: 'Shape the final result',
-    subtitle: 'Define your agent... Create custom AI agents with input, output, and mission descriptions.',
+    subtitle: 'Describe the structured response your agent should return so the result is predictable and easy to use.',
     fieldLabel: 'OUTPUT DESCRIPTION',
-    placeholder: 'Describe what the agent should produce as output',
-    hint: 'Press Enter for next step',
-    helper: 'Describe the final artifact clearly: summary, checklist, email draft, recommendation, or decision memo.',
-    tip: '"A great agent starts with clear expectations. Think about exactly what information your agent will process first."',
+    helper: 'Define the exact fields the model should return. Keep the schema as small as possible while still being useful.',
+    tip: '"Clear outputs make agents easier to trust. Define the fields you want returned so the result is consistent and reviewable."',
   },
   {
     field: 'mission' as const,
+    kind: 'mission' as const,
     stepLabel: 'STEP 3 OF 3',
     title: 'Set the core objective',
     sidebarTitle: 'Mission',
@@ -53,7 +60,7 @@ function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void 
   useEffect(() => {
     const timer = setTimeout(onDismiss, 5000);
     return () => clearTimeout(timer);
-  }, [toast.id]);
+  }, [toast.id, onDismiss]);
 
   return (
     <div class="flex items-center justify-between gap-3 bg-error text-white rounded-xl px-4 py-3 text-sm font-medium mb-4">
@@ -70,10 +77,29 @@ function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void 
   );
 }
 
+function normalizeRestoredFields(rawFields: unknown, fallbackName: string, fallbackDescription = ''): AgentField[] {
+  if (Array.isArray(rawFields) && rawFields.length > 0) {
+    return rawFields.map((field) => {
+      const record = field as Partial<AgentField>;
+      return {
+        name: record.name ?? '',
+        type: record.type === 'number' || record.type === 'boolean' ? record.type : 'string',
+        description: record.description ?? '',
+      };
+    });
+  }
+
+  return [createEmptyField()].map((field) => ({
+    ...field,
+    name: fallbackName,
+    description: fallbackDescription,
+  }));
+}
+
 export default function SpecForm() {
   const [fields, setFields] = useState<CreateAgentRequest>({
-    input_description: '',
-    output_description: '',
+    input_fields: [createEmptyField()],
+    output_fields: [createEmptyField()],
     mission: '',
   });
   const [step, setStep] = useState(0);
@@ -85,13 +111,19 @@ export default function SpecForm() {
   const [recentEntry, setRecentEntry] = useState<HistoryEntry | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Recreate agent flow: pre-fill fields from localStorage
   useEffect(() => {
     try {
       const raw = localStorage.getItem('autoprompter_recreate_spec');
       if (raw) {
-        const spec = JSON.parse(raw);
-        setFields(prev => ({ ...prev, ...spec }));
+        const spec = JSON.parse(raw) as Partial<CreateAgentRequest> & {
+          input_description?: string;
+          output_description?: string;
+        };
+        setFields({
+          input_fields: normalizeRestoredFields(spec.input_fields, 'agent_input', spec.input_description),
+          output_fields: normalizeRestoredFields(spec.output_fields, 'agent_output', spec.output_description),
+          mission: spec.mission ?? '',
+        });
         localStorage.removeItem('autoprompter_recreate_spec');
       }
       const notice = localStorage.getItem('autoprompter_recreate_notice');
@@ -99,7 +131,9 @@ export default function SpecForm() {
         setRecreatedNotice(notice);
         localStorage.removeItem('autoprompter_recreate_notice');
       }
-    } catch { /* ignore corrupt data */ }
+    } catch {
+      /* ignore corrupt data */
+    }
   }, []);
 
   useEffect(() => {
@@ -111,63 +145,94 @@ export default function SpecForm() {
     }
   }, []);
 
-  // Auto-focus textarea on step change
   useEffect(() => {
-    textareaRef.current?.focus();
+    if (STEPS[step].kind === 'mission') {
+      textareaRef.current?.focus();
+    }
   }, [step]);
 
-  const handleChange = (e: Event) => {
-    const value = (e.target as HTMLTextAreaElement).value;
-    const field = STEPS[step].field;
-    setFields(prev => ({ ...prev, [field]: value }));
+  const currentStep = STEPS[step];
+
+  const setSchemaFields = (key: 'input_fields' | 'output_fields', nextFields: AgentField[]) => {
+    setFields(prev => ({ ...prev, [key]: nextFields }));
   };
 
-  const validateCurrentField = (): boolean => {
-    if (!fields[STEPS[step].field].trim()) {
-      setFieldError('This field is required');
+  const validateCurrentStep = (): boolean => {
+    if (currentStep.kind === 'schema') {
+      const error = validateFieldList(fields[currentStep.field], currentStep.fieldLabel);
+      setFieldError(error);
+      return !error;
+    }
+
+    if (!fields.mission.trim()) {
+      setFieldError('Mission is required');
       return false;
     }
+
+    setFieldError('');
+    return true;
+  };
+
+  const validateAllFields = (): boolean => {
+    const inputError = validateFieldList(fields.input_fields, 'Input');
+    if (inputError) {
+      setStep(0);
+      setFieldError(inputError);
+      return false;
+    }
+
+    const outputError = validateFieldList(fields.output_fields, 'Output');
+    if (outputError) {
+      setStep(1);
+      setFieldError(outputError);
+      return false;
+    }
+
+    if (!fields.mission.trim()) {
+      setStep(2);
+      setFieldError('Mission is required');
+      return false;
+    }
+
     setFieldError('');
     return true;
   };
 
   const advanceStep = () => {
-    if (!validateCurrentField()) return;
+    if (!validateCurrentStep()) return;
     if (step < 2) {
       setStep(step + 1);
     } else {
-      handleSubmit();
-    }
-  };
-
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      advanceStep();
+      void handleSubmit();
     }
   };
 
   const handleSubmit = async () => {
-    // Validate all fields
-    for (let i = 0; i < STEPS.length; i++) {
-      if (!fields[STEPS[i].field].trim()) {
-        setStep(i);
-        setFieldError('This field is required');
-        return;
-      }
-    }
-    setFieldError('');
+    if (!validateAllFields()) return;
     setLoading(true);
     try {
-      const { session_id } = await createAgent(fields);
+      const payload: CreateAgentRequest = {
+        input_fields: fields.input_fields.map(field => ({
+          name: field.name.trim(),
+          type: field.type,
+          description: field.description.trim(),
+        })),
+        output_fields: fields.output_fields.map(field => ({
+          name: field.name.trim(),
+          type: field.type,
+          description: field.description.trim(),
+        })),
+        mission: fields.mission.trim(),
+      };
+      const { session_id } = await createAgent(payload);
       saveHistoryEntry({
         session_id,
-        input_description: fields.input_description,
-        output_description: fields.output_description,
-        mission: fields.mission,
+        input_fields: payload.input_fields,
+        output_fields: payload.output_fields,
+        mission: payload.mission,
         timestamp: Date.now(),
         updated_at: Date.now(),
-        title: fields.mission,
+        title: payload.mission,
         messages: [],
       } satisfies HistoryEntry);
       window.setTimeout(() => {
@@ -177,10 +242,9 @@ export default function SpecForm() {
       const text = err instanceof ApiError ? err.message : 'Unexpected error — please try again';
       setToast({ id: Date.now(), text });
       setLoading(false);
+      return;
     }
   };
-
-  const currentStep = STEPS[step];
 
   return (
     <div class="flex flex-col md:flex-row h-screen overflow-hidden">
@@ -230,10 +294,8 @@ export default function SpecForm() {
         }
       `}</style>
 
-      {/* LEFT SIDEBAR */}
       <aside class="hidden md:flex w-[400px] bg-primary text-white p-8 md:p-12 flex-col justify-between shrink-0 h-screen overflow-y-auto">
         <div>
-          {/* Logo */}
           <div class="flex items-center gap-3 mb-16">
             <div class="bg-white/20 p-2 rounded-xl">
               <span class="material-symbols-outlined text-3xl">smart_toy</span>
@@ -241,44 +303,40 @@ export default function SpecForm() {
             <h1 class="text-2xl font-bold tracking-tight">autoprompter</h1>
           </div>
 
-          {/* Vertical stepper */}
           <div class="flex flex-col gap-10">
-            {STEPS.map((s, i) => (
+            {STEPS.map((stepConfig, index) => (
               <div
-                key={i}
-                class={`flex items-start gap-4 ${i !== step && i >= step ? 'opacity-50' : ''}`}
+                key={index}
+                class={`flex items-start gap-4 ${index !== step && index >= step ? 'opacity-50' : ''}`}
               >
                 <div class="flex flex-col items-center">
-                  {/* Step circle */}
                   <div
                     class={`step-indicator w-8 h-8 rounded-full border-2 flex items-center justify-center text-sm font-bold ${
-                      i < step
+                      index < step
                         ? 'border-white/50 text-white'
-                        : i === step
+                        : index === step
                           ? 'bg-white text-primary border-white'
                           : 'border-white/50 text-white/70'
                     }`}
                   >
-                    {i < step ? (
+                    {index < step ? (
                       <span class="material-symbols-outlined text-[16px]">check</span>
                     ) : (
-                      i + 1
+                      index + 1
                     )}
                   </div>
-                  {/* Connector line */}
-                  {i < 2 && (
-                    <div class={`w-0.5 h-12 my-2 ${i < step ? 'bg-white/50' : 'bg-white/30'}`} />
+                  {index < 2 && (
+                    <div class={`w-0.5 h-12 my-2 ${index < step ? 'bg-white/50' : 'bg-white/30'}`} />
                   )}
                 </div>
                 <div>
-                  <h3 class="font-medium text-lg leading-tight">{s.sidebarTitle}</h3>
-                  <p class="text-white/60 text-sm mt-1">{s.sidebarSubtitle}</p>
+                  <h3 class="font-medium text-lg leading-tight">{stepConfig.sidebarTitle}</h3>
+                  <p class="text-white/60 text-sm mt-1">{stepConfig.sidebarSubtitle}</p>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Tip card */}
           <div class="mt-20 p-6 bg-white/10 rounded-2xl border border-white/10">
             <span class="material-symbols-outlined text-4xl mb-4 opacity-80">psychology_alt</span>
             <p class="text-sm italic leading-relaxed text-white/80">
@@ -287,7 +345,6 @@ export default function SpecForm() {
           </div>
         </div>
 
-        {/* History button */}
         <div class="mt-12 pt-8 border-t border-white/20">
           <button
             type="button"
@@ -300,9 +357,8 @@ export default function SpecForm() {
         </div>
       </aside>
 
-      {/* RIGHT CONTENT AREA */}
       <main class="flex-1 bg-white flex items-center justify-center p-8 md:p-24 overflow-y-auto h-screen">
-        <div class="w-full max-w-3xl">
+        <div class="w-full max-w-4xl">
           {recentEntry && (
             <button
               type="button"
@@ -318,7 +374,7 @@ export default function SpecForm() {
                   <p class="m-0 mt-1 text-sm text-on-surface-variant">
                     {recentEntry.messages.length > 0
                       ? `Continue where you left off with ${recentEntry.messages.length} saved messages.`
-                      : 'Reopen the most recent agent session and continue the conversation.'}
+                      : `Reopen the most recent agent configured for ${summarizeSchema(recentEntry.output_fields)}.`}
                   </p>
                 </div>
                 <span class="material-symbols-outlined text-primary text-2xl">north_east</span>
@@ -330,12 +386,11 @@ export default function SpecForm() {
             <div class="mb-4 rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-on-surface">
               <p class="m-0 font-semibold">Previous session expired.</p>
               <p class="m-0 mt-1 text-on-surface-variant">
-                Your last agent setup was restored here so you can recreate it without starting over.
+                Your last agent schema was restored here so you can recreate it without starting over.
               </p>
             </div>
           )}
 
-          {/* Toast */}
           {toast !== null && (
             <Toast toast={toast} onDismiss={() => setToast(null)} />
           )}
@@ -348,7 +403,7 @@ export default function SpecForm() {
               <h2 class="text-on-surface text-4xl md:text-5xl font-bold mt-2">
                 {currentStep.title}
               </h2>
-              <p class="text-on-surface-variant text-lg mt-4 max-w-xl">
+              <p class="text-on-surface-variant text-lg mt-4 max-w-2xl">
                 {currentStep.subtitle}
               </p>
             </div>
@@ -361,20 +416,44 @@ export default function SpecForm() {
                 <p class="m-0 text-sm text-on-surface-variant max-w-2xl">
                   {currentStep.helper}
                 </p>
-                <div class="relative group">
-                  <textarea
-                    ref={textareaRef}
-                    class={`w-full min-h-[300px] text-xl font-light rounded-3xl border-2 bg-transparent px-8 py-8 text-on-surface placeholder:text-on-surface-variant/30 focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all resize-none shadow-sm hover:border-primary/50 ${fieldError ? 'border-error/50 ring-4 ring-error/10' : 'border-outline/20'}`}
-                    value={fields[currentStep.field]}
-                    onInput={handleChange}
-                    onKeyDown={handleKeyDown}
-                    placeholder={currentStep.placeholder}
-                    disabled={loading}
+
+                {currentStep.kind === 'schema' ? (
+                  <SchemaEditor
+                    fields={fields[currentStep.field]}
+                    loading={loading}
+                    onChange={(nextFields) => {
+                      setFieldError('');
+                      setSchemaFields(currentStep.field, nextFields);
+                    }}
                   />
-                  <div class="absolute bottom-6 right-8 text-on-surface-variant/40 text-sm">
-                    {currentStep.hint}
+                ) : (
+                  <div class="relative group">
+                    <textarea
+                      ref={textareaRef}
+                      class={`w-full min-h-[300px] text-xl font-light rounded-3xl border-2 bg-transparent px-8 py-8 text-on-surface placeholder:text-on-surface-variant/30 focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all resize-none shadow-sm hover:border-primary/50 ${fieldError ? 'border-error/50 ring-4 ring-error/10' : 'border-outline/20'}`}
+                      value={fields.mission}
+                      onInput={(event) => {
+                        setFieldError('');
+                        setFields(prev => ({
+                          ...prev,
+                          mission: (event.target as HTMLTextAreaElement).value,
+                        }));
+                      }}
+                      onKeyDown={(event: KeyboardEvent) => {
+                        if (event.key === 'Enter' && !event.shiftKey) {
+                          event.preventDefault();
+                          advanceStep();
+                        }
+                      }}
+                      placeholder={currentStep.placeholder}
+                      disabled={loading}
+                    />
+                    <div class="absolute bottom-6 right-8 text-on-surface-variant/40 text-sm">
+                      {currentStep.hint}
+                    </div>
                   </div>
-                </div>
+                )}
+
                 {fieldError && (
                   <p class="error-badge inline-flex w-fit items-center gap-2 rounded-full bg-error/10 px-3 py-2 text-sm text-error font-medium">
                     <span class="material-symbols-outlined text-base">error</span>
@@ -446,7 +525,6 @@ export default function SpecForm() {
         </div>
       </main>
 
-      {/* Mobile: bottom history button (shown on small screens) */}
       <div class="md:hidden fixed bottom-4 left-4 right-4 z-10">
         <button
           type="button"

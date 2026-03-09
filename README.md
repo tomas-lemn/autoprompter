@@ -1,74 +1,56 @@
 # autoprompter
 
-`autoprompter` is a browser app for defining a lightweight AI agent in three steps, then chatting with that agent in a dedicated session.
+`autoprompter` is a browser app for defining a structured AI agent, creating a session for it, and chatting with that agent through typed input fields.
 
 This README documents the product as it exists in the UI today. For a screenshot-backed walkthrough, see [STATE.md](STATE.md).
 
-## Current User Experience
+## Current Experience
 
-The current app has two screens:
+The app has two user-facing screens:
 
 1. Agent creation at `/`
 2. Session chat at `/chat?session=<id>`
 
-The main flow is:
+The current flow is:
 
-1. Enter an input description
-2. Enter an output description
-3. Enter a mission
+1. Define structured input fields
+2. Define structured output fields
+3. Enter the agent mission
 4. Create the agent
-5. Chat with it immediately in the browser
+5. Fill the structured chat form and send a request
+6. Review the structured response, optional reasoning, and local session history
 
-Observed behaviors in the current UI:
+Observed in the current UI:
 
-- The creation flow is a three-step wizard with one textarea per step
-- A `Quick Finish: Create Agent Now` shortcut is available on the creation screen
-- A local history drawer is available from both the creation and chat screens
-- Creating an agent redirects directly into a session-scoped chat URL
-- The chat screen shows `Export`, `History`, and `New Agent` actions in the header
-- Agent replies can include a collapsible `Show reasoning` section
-- Conversation history is kept in localStorage for session restoration and history browsing
+- The creation flow is a three-step wizard with schema editors for steps 1 and 2
+- Each schema field includes `name`, `type`, and `description`
+- Supported field types are `string`, `number`, and `boolean`
+- A `Quick Finish` shortcut is available during the creation flow
+- Chat uses a dynamic form generated from the input schema instead of a freeform textarea
+- Responses render as structured field/value cards
+- A history drawer is available from both the creation and chat screens
+- Sessions are stored in backend memory and local history is stored in the browser
 
-## What Users See
-
-### 1. Create an agent
-
-The home page presents a focused multi-step flow instead of a long form. The left side acts as progress navigation on desktop, while the right side contains the active step and textarea.
-
-The three fields currently exposed are:
-
-- `input_description`
-- `output_description`
-- `mission`
-
-### 2. Land in chat immediately
-
-After submission, the app redirects to `/chat?session=<id>`. The initial chat screen is minimal and session-specific, with the message composer fixed to the bottom.
-
-### 3. Interact with the agent
-
-Messages render in a simple two-party conversation format:
-
-- user messages on the right
-- agent messages on the left
-- optional reasoning hidden behind a disclosure control
-
-### 4. Revisit prior sessions
-
-The history drawer shows locally stored sessions grouped by date and summarized by mission plus shortened input/output descriptions.
-
-## State Snapshot
-
-The current product state was manually verified against the running app on March 9, 2026. The visual walkthrough and screenshots live in [STATE.md](STATE.md).
-
-## Backend Contract
+## API Shape
 
 The UX is backed by a two-step API:
 
-1. `POST /api/v1/agent` creates a session and returns `session_id`
-2. `POST /api/v1/chat` sends `agent_input` against that session
+1. `POST /api/v1/agent`
+   Accepts:
+   - `input_fields: AgentField[]`
+   - `output_fields: AgentField[]`
+   - `mission: string`
+2. `POST /api/v1/chat`
+   Accepts:
+   - `session_id: string`
+   - `agent_input: Record<string, string | number | boolean>`
 
-Sessions are in-memory only. If the backend restarts, existing chat URLs can expire and the frontend attempts to support agent recreation from locally saved spec data.
+`POST /api/v1/chat` returns a stable response shape:
+
+- `output: Record<string, unknown>`
+- `reasoning?: string`
+
+Sessions are in-memory only. If the backend restarts, active chat URLs can expire. The frontend preserves the last schema in localStorage so the user can recreate the agent without starting from scratch.
 
 ## Stack
 
@@ -86,6 +68,7 @@ autoprompter/
 ├── frontend/
 ├── notebooks/
 ├── .planning/
+├── docs/state-images/
 ├── STATE.md
 └── README.md
 ```
@@ -134,9 +117,20 @@ make install
 make backend
 make frontend
 make test
-./smoke_test.sh
+pnpm --dir frontend check
 ```
+
+Live LM tests are opt-in:
+
+```bash
+cd backend
+RUN_LIVE_LM_TESTS=1 uv run --python 3.11 pytest
+```
+
+## Verification
+
+The current UX was re-verified against the running app on March 9, 2026 at `http://localhost:4321`. The latest walkthrough and screenshots live in [STATE.md](STATE.md).
 
 ## Notes On Historical Docs
 
-`.planning/` contains useful implementation history, but some entries describe earlier plans rather than the exact shipped UX. Treat the live app and source code as authoritative when documenting behavior.
+`.planning/` contains useful implementation history, but some entries describe earlier designs, including the pre-structured input/output flow. Treat the live app and source code as authoritative.

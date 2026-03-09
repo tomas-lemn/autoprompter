@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'preact/hooks';
+
 const HISTORY_KEY = 'autoprompter_history';
 const MAX_ENTRIES = 20;
 
@@ -7,12 +9,28 @@ export interface HistoryEntry {
   output_description: string;
   mission: string;
   timestamp: number;
+  updated_at?: number;
+  title?: string;
   messages: Array<{ role: 'user' | 'agent'; content: string; reasoning?: string }>;
+}
+
+function normalizeHistoryEntry(entry: Partial<HistoryEntry>): HistoryEntry {
+  return {
+    session_id: entry.session_id ?? '',
+    input_description: entry.input_description ?? '',
+    output_description: entry.output_description ?? '',
+    mission: entry.mission ?? '',
+    timestamp: entry.timestamp ?? Date.now(),
+    updated_at: entry.updated_at ?? entry.timestamp ?? Date.now(),
+    title: entry.title ?? '',
+    messages: Array.isArray(entry.messages) ? entry.messages : [],
+  };
 }
 
 export function loadHistory(): HistoryEntry[] {
   try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
+    return Array.isArray(raw) ? raw.map(normalizeHistoryEntry).filter(entry => entry.session_id) : [];
   } catch {
     return [];
   }
@@ -21,7 +39,8 @@ export function loadHistory(): HistoryEntry[] {
 export function saveHistoryEntry(entry: HistoryEntry): void {
   try {
     const history = loadHistory();
-    const updated = [entry, ...history.filter(h => h.session_id !== entry.session_id)];
+    const normalizedEntry = normalizeHistoryEntry(entry);
+    const updated = [normalizedEntry, ...history.filter(h => h.session_id !== normalizedEntry.session_id)];
     if (updated.length > MAX_ENTRIES) updated.splice(MAX_ENTRIES);
     localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
   } catch {
@@ -71,28 +90,71 @@ function truncate(text: string, max: number): string {
   return text.length > max ? text.slice(0, max) + '...' : text;
 }
 
+function formatRelativeTime(timestamp: number): string {
+  const now = Date.now();
+  const diff = Math.max(0, now - timestamp);
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(timestamp);
+}
+
 interface HistoryDrawerProps {
   open: boolean;
   onClose: () => void;
 }
 
 export default function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
-  if (!open) return null;
+  const [shouldRender, setShouldRender] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setShouldRender(true);
+      return;
+    }
+
+    const timer = window.setTimeout(() => setShouldRender(false), 220);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  if (!shouldRender) return null;
 
   const history = loadHistory();
   const groups = groupByTimePeriod(history);
 
   return (
     <>
-      {/* Backdrop */}
+      <style>{`
+        @media (prefers-reduced-motion: no-preference) {
+          .history-backdrop {
+            transition: opacity 220ms ease-out;
+          }
+
+          .history-panel {
+            transition: transform 220ms ease-out, opacity 220ms ease-out;
+          }
+        }
+      `}</style>
+
       <div
-        class="fixed inset-0 bg-black/40 z-[100]"
+        aria-hidden={!open}
+        class={`history-backdrop fixed inset-0 bg-black/40 z-[100] ${open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
         onClick={onClose}
       />
 
-      {/* Drawer panel */}
-      <div class="fixed top-0 right-0 h-screen w-[360px] bg-white shadow-2xl z-[101] flex flex-col">
-        {/* Header */}
+      <div
+        aria-hidden={!open}
+        class={`history-panel fixed top-0 right-0 h-screen w-[360px] max-w-[92vw] bg-white shadow-2xl z-[101] flex flex-col ${open ? 'translate-x-0 opacity-100 pointer-events-auto' : 'translate-x-6 opacity-0 pointer-events-none'}`}
+      >
         <div class="p-6 border-b border-outline/10 flex items-center justify-between">
           <h2 class="text-2xl font-bold text-on-surface flex items-center gap-2">
             <span class="material-symbols-outlined">history</span>
@@ -108,7 +170,6 @@ export default function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
           </button>
         </div>
 
-        {/* Content */}
         <div class="flex-1 overflow-y-auto p-4">
           {history.length === 0 ? (
             <p class="text-on-surface-variant text-sm px-4 py-8 text-center">No history yet.</p>
@@ -123,14 +184,28 @@ export default function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
                     key={entry.session_id}
                     type="button"
                     onClick={() => { window.location.href = '/chat?session=' + entry.session_id; }}
-                    class="w-full text-left p-4 rounded-xl hover:bg-black/5 transition-colors border border-transparent hover:border-outline/10 flex flex-col gap-1 cursor-pointer"
+                    class="w-full text-left p-4 rounded-2xl hover:bg-black/5 transition-colors border border-outline/10 hover:border-outline/20 flex flex-col gap-2 cursor-pointer bg-surface/40"
                   >
-                    <span class="font-medium text-on-surface text-sm">
-                      {truncate(entry.mission || 'Untitled Agent', 50)}
-                    </span>
+                    <div class="flex items-start justify-between gap-3">
+                      <span class="font-medium text-on-surface text-sm leading-snug">
+                        {truncate(entry.title || entry.mission || 'Untitled Agent', 50)}
+                      </span>
+                      <span class="text-[11px] font-medium text-on-surface-variant whitespace-nowrap">
+                        {formatRelativeTime(entry.updated_at ?? entry.timestamp)}
+                      </span>
+                    </div>
                     <span class="text-xs text-on-surface-variant truncate w-full">
-                      Input: {truncate(entry.input_description, 30)} · Output: {truncate(entry.output_description, 30)}
+                      {entry.messages.length > 0
+                        ? truncate(entry.messages[entry.messages.length - 1].content, 72)
+                        : truncate(`Input: ${entry.input_description} · Output: ${entry.output_description}`, 72)}
                     </span>
+                    <div class="flex items-center gap-2 text-[11px] text-on-surface-variant">
+                      <span class="inline-flex items-center gap-1 rounded-full bg-primary/8 px-2.5 py-1 text-primary">
+                        <span class="material-symbols-outlined text-[14px]">forum</span>
+                        {entry.messages.length} messages
+                      </span>
+                      <span>{truncate(entry.output_description || 'No output description', 28)}</span>
+                    </div>
                   </button>
                 ))}
               </div>

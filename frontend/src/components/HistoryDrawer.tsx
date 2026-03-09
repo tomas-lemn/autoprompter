@@ -18,6 +18,7 @@ export interface HistoryEntry {
   input_fields: AgentField[];
   output_fields: AgentField[];
   mission: string;
+  agent_name?: string;
   timestamp: number;
   updated_at?: number;
   title?: string;
@@ -91,6 +92,11 @@ function normalizeHistoryEntry(entry: Partial<HistoryEntry>): HistoryEntry {
     input_fields: inputFields,
     output_fields: outputFields,
     mission: entry.mission ?? '',
+    agent_name: Object.prototype.hasOwnProperty.call(entry, 'agent_name')
+      ? typeof entry.agent_name === 'string'
+        ? entry.agent_name
+        : ''
+      : undefined,
     timestamp: entry.timestamp ?? Date.now(),
     updated_at: entry.updated_at ?? entry.timestamp ?? Date.now(),
     title: entry.title ?? '',
@@ -163,6 +169,15 @@ function groupByTimePeriod(entries: HistoryEntry[]): HistoryGroup[] {
 
 function truncate(text: string, max: number): string {
   return text.length > max ? text.slice(0, max) + '...' : text;
+}
+
+export function getHistoryEntryLabel(entry: HistoryEntry, fallback = 'Untitled Agent'): string {
+  if (typeof entry.agent_name === 'string') {
+    const agentName = entry.agent_name.trim();
+    return agentName || 'Generating agent name...';
+  }
+
+  return entry.title || entry.mission || fallback;
 }
 
 function formatRelativeTime(timestamp: number): string {
@@ -289,7 +304,7 @@ export default function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
                   >
                     <div class="flex items-start justify-between gap-3">
                       <span class="font-medium text-on-surface text-sm leading-snug">
-                        {truncate(entry.title || entry.mission || 'Untitled Agent', 50)}
+                        {truncate(getHistoryEntryLabel(entry), 50)}
                       </span>
                       <span class="text-[11px] font-medium text-on-surface-variant whitespace-nowrap">
                         {formatRelativeTime(entry.updated_at ?? entry.timestamp)}

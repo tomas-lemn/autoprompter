@@ -8,6 +8,7 @@ import {
 } from '../lib/agent-schema';
 import HistoryDrawer, {
   formatStructuredMessageTitle,
+  getHistoryEntryLabel,
   loadHistory,
   saveHistoryEntry,
   stringifyHistoryMessageContent,
@@ -55,6 +56,28 @@ function renderValue(value: unknown): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return JSON.stringify(value, null, 2);
+}
+
+function createUpdatedHistoryEntry(
+  entry: HistoryEntry,
+  messages: Message[],
+  overrides: Partial<HistoryEntry> = {},
+): HistoryEntry {
+  const persisted = messages
+    .filter(message => !message.pending)
+    .map(({ role, content, structured, reasoning }) => ({
+      role,
+      content,
+      structured,
+      reasoning,
+    }));
+
+  return {
+    ...entry,
+    ...overrides,
+    updated_at: Date.now(),
+    messages: persisted,
+  };
 }
 
 function StructuredCard({
@@ -122,22 +145,9 @@ export default function ChatApp() {
 
   if (sessionId === null) return null;
 
-  const persistMessages = (nextMessages: Message[]) => {
+  const persistMessages = (nextMessages: Message[], overrides: Partial<HistoryEntry> = {}) => {
     if (!historyEntry || !sessionId) return;
-    const persisted = nextMessages
-      .filter(message => !message.pending)
-      .map(({ role, content, structured, reasoning }) => ({
-        role,
-        content,
-        structured,
-        reasoning,
-      }));
-    const nextEntry: HistoryEntry = {
-      ...historyEntry,
-      updated_at: Date.now(),
-      messages: persisted,
-      title: historyEntry.title || historyEntry.mission,
-    };
+    const nextEntry = createUpdatedHistoryEntry(historyEntry, nextMessages, overrides);
     setHistoryEntry(nextEntry);
     saveHistoryEntry(nextEntry);
   };
@@ -198,7 +208,7 @@ export default function ChatApp() {
       };
       setMessages(prev => {
         const nextMessages = prev.map(message => message.id === pendingId ? agentMsg : message);
-        persistMessages(nextMessages);
+        persistMessages(nextMessages, res.agent_name ? { agent_name: res.agent_name } : {});
         return nextMessages;
       });
     } catch (err) {
@@ -349,8 +359,11 @@ export default function ChatApp() {
           <div class="rounded-3xl border border-outline/10 bg-white/80 p-6 shadow-sm">
             <p class="m-0 text-xs font-bold uppercase tracking-[0.24em] text-primary">Agent ready</p>
             <h2 class="m-0 mt-2 text-2xl font-bold text-on-surface">
-              {historyEntry.title || historyEntry.mission || 'Your new agent'}
+              {getHistoryEntryLabel(historyEntry, 'Your new agent')}
             </h2>
+            <p class="m-0 mt-3 text-sm leading-relaxed text-on-surface">
+              {historyEntry.mission}
+            </p>
             <p class="m-0 mt-3 text-sm leading-relaxed text-on-surface-variant">
               Fill in the structured input form below. This agent expects {historyEntry.input_fields.length} input field{historyEntry.input_fields.length === 1 ? '' : 's'} and returns {historyEntry.output_fields.length} output field{historyEntry.output_fields.length === 1 ? '' : 's'}.
             </p>
@@ -363,6 +376,20 @@ export default function ChatApp() {
                 <p class="m-0 text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant">Output schema</p>
                 <p class="m-0 mt-2 text-sm text-on-surface">{historyEntry.output_fields.map(field => `${field.name} (${field.type})`).join(', ')}</p>
               </div>
+            </div>
+          </div>
+        )}
+
+        {messages.length > 0 && historyEntry && (
+          <div class="rounded-2xl border border-outline/10 bg-surface-container/40 px-4 py-3 shadow-sm">
+            <p class="m-0 text-[11px] font-bold uppercase tracking-[0.22em] text-primary">Active agent</p>
+            <div class="mt-2 flex flex-col gap-1">
+              <p class="m-0 text-lg font-semibold text-on-surface">
+                {getHistoryEntryLabel(historyEntry, 'Your new agent')}
+              </p>
+              <p class="m-0 text-sm leading-relaxed text-on-surface-variant">
+                {historyEntry.mission}
+              </p>
             </div>
           </div>
         )}

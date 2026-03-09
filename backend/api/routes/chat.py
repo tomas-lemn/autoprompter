@@ -20,8 +20,9 @@ from fastapi import APIRouter, HTTPException, Request
 from litellm.exceptions import APIConnectionError, ServiceUnavailableError
 from litellm.exceptions import Timeout as LMTimeout
 
+from modules.agent_namer import normalize_agent_name
 from schemas.agent_schema import AgentField
-from schemas.chat import ChatRequest
+from schemas.chat import ChatRequest, ChatResponse
 from settings import settings
 
 router = APIRouter(prefix="/api/v1", tags=["chat"])
@@ -34,8 +35,8 @@ def _format_turn_content(content: object) -> str:
     return str(content)
 
 
-@router.post("/chat")
-async def chat(body: ChatRequest, request: Request) -> dict:
+@router.post("/chat", response_model=ChatResponse, response_model_exclude_none=True)
+async def chat(body: ChatRequest, request: Request) -> ChatResponse:
     """Send a message to an existing agent session.
 
     Looks up the session spec, rebuilds an AutoPrompter instance, and runs the
@@ -129,7 +130,20 @@ async def chat(body: ChatRequest, request: Request) -> dict:
     spec["history"].append({"role": "user", "content": body.agent_input})
     spec["history"].append({"role": "assistant", "content": prediction_dict})
 
+    agent_name = spec.get("agent_name")
+    if agent_name is None:
+        try:
+            with dspy.context(lm=lm):
+                naming_result = request.app.state.agent_namer_class()(mission=spec["mission"])
+            agent_name = normalize_agent_name(getattr(naming_result, "agent_name", None))
+            if agent_name is not None:
+                spec["agent_name"] = agent_name
+        except Exception:
+            agent_name = None
+
     response = {"output": prediction_dict}
     if reasoning is not None:
         response["reasoning"] = reasoning
-    return response
+    if agent_name is not None:
+        response["agent_name"] = agent_name
+    return ChatResponse(**response)

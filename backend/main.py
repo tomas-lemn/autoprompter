@@ -26,6 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api.routes import agent, chat
+from modules.agent_namer import AgentNamer
 from modules.autoprompter import AutoPrompter
 from settings import settings
 
@@ -58,6 +59,7 @@ async def lifespan(app: FastAPI):
     dspy.configure(lm=lm, async_max_workers=4)
 
     app.state.lm = lm  # stored so chat route can inject via dspy.context(lm=lm)
+    app.state.agent_namer_class = AgentNamer
     app.state.autoprompter_class = AutoPrompter
     app.state.sessions = {}  # {session_id (str): spec_dict}
 

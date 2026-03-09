@@ -28,6 +28,7 @@ export interface ChatRequest {
 export interface ChatResponse {
   output: Record<string, unknown>;
   reasoning?: string;
+  agent_name?: string;
 }
 
 /**

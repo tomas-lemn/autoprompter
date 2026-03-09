@@ -17,8 +17,9 @@ The current flow is:
 2. Define structured output fields
 3. Enter the agent mission
 4. Create the agent
-5. Fill the structured chat form and send a request
-6. Review the structured response, optional reasoning, and local session history
+5. Land in chat with a pending agent-name placeholder
+6. Fill the structured chat form and send a request
+7. Review the generated agent name, structured response, optional reasoning, and local session history
 
 Observed in the current UI:
 
@@ -26,7 +27,10 @@ Observed in the current UI:
 - Each schema field includes `name`, `type`, and `description`
 - Supported field types are `string`, `number`, and `boolean`
 - A `Quick Finish` shortcut is available during the creation flow
+- Agent names are generated from the mission on the first successful chat request
 - Chat uses a dynamic form generated from the input schema instead of a freeform textarea
+- New chat sessions show `Generating agent name...` until the first chat response returns the generated label
+- After the first message, chat keeps a compact agent banner with the generated name and mission
 - Responses render as structured field/value cards
 - A history drawer is available from both the creation and chat screens
 - Sessions are stored in backend memory and local history is stored in the browser
@@ -49,6 +53,7 @@ The UX is backed by a two-step API:
 
 - `output: Record<string, unknown>`
 - `reasoning?: string`
+- `agent_name?: string`
 
 Sessions are in-memory only. If the backend restarts, active chat URLs can expire. The frontend preserves the last schema in localStorage so the user can recreate the agent without starting from scratch.
 

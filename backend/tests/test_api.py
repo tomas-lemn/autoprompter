@@ -13,6 +13,45 @@ OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
 RUN_LIVE_LM_TESTS = os.environ.get("RUN_LIVE_LM_TESTS") == "1"
 
 
+class DummyPrediction:
+    def __init__(self, **values) -> None:
+        self._values = values
+        for key, value in values.items():
+            setattr(self, key, value)
+
+    def toDict(self) -> dict:
+        return dict(self._values)
+
+
+class FakeAutoPrompter:
+    def __init__(self, state_path=None) -> None:
+        self.state_path = state_path
+
+    def __call__(
+        self,
+        *,
+        input_fields,
+        output_fields,
+        mission,
+        agent_input,
+        history="",
+    ) -> DummyPrediction:
+        return DummyPrediction(answer="Structured answer", reasoning="Because")
+
+
+class FakeAgentNamer:
+    calls = 0
+
+    def __call__(self, *, mission) -> DummyPrediction:
+        type(self).calls += 1
+        return DummyPrediction(agent_name="Mission Control")
+
+
+class FailingAgentNamer:
+    def __call__(self, *, mission) -> DummyPrediction:
+        raise RuntimeError("naming failed")
+
+
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
@@ -58,6 +97,7 @@ def test_create_agent_stores_session(client: TestClient) -> None:
     assert spec["input_fields"][0]["name"] == "question"
     assert spec["output_fields"][0]["name"] == "answer"
     assert spec["mission"] == "You are a concise assistant."
+    assert spec["agent_name"] is None
 
 
 def test_create_agent_rejects_duplicate_field_names(client: TestClient) -> None:
@@ -126,6 +166,83 @@ def test_chat_rejects_missing_input_keys(client: TestClient) -> None:
     assert response.status_code == 422
     body = response.json()
     assert body["error"] == "invalid agent input"
+
+
+def test_chat_first_success_generates_and_returns_agent_name(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    FakeAgentNamer.calls = 0
+    monkeypatch.setattr(app.state, "autoprompter_class", FakeAutoPrompter, raising=False)
+    monkeypatch.setattr(app.state, "agent_namer_class", FakeAgentNamer, raising=False)
+    monkeypatch.setattr(app.state, "lm", object(), raising=False)
+
+    agent_resp = client.post("/api/v1/agent", json=agent_payload())
+    session_id = agent_resp.json()["session_id"]
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"session_id": session_id, "agent_input": {"question": "hello"}},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["output"] == {"answer": "Structured answer"}
+    assert body["reasoning"] == "Because"
+    assert body["agent_name"] == "Mission Control"
+    assert app.state.sessions[session_id]["agent_name"] == "Mission Control"
+    assert FakeAgentNamer.calls == 1
+
+
+def test_chat_reuses_stored_agent_name_without_regeneration(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    FakeAgentNamer.calls = 0
+    monkeypatch.setattr(app.state, "autoprompter_class", FakeAutoPrompter, raising=False)
+    monkeypatch.setattr(app.state, "agent_namer_class", FakeAgentNamer, raising=False)
+    monkeypatch.setattr(app.state, "lm", object(), raising=False)
+
+    agent_resp = client.post("/api/v1/agent", json=agent_payload())
+    session_id = agent_resp.json()["session_id"]
+
+    first = client.post(
+        "/api/v1/chat",
+        json={"session_id": session_id, "agent_input": {"question": "hello"}},
+    )
+    second = client.post(
+        "/api/v1/chat",
+        json={"session_id": session_id, "agent_input": {"question": "hello again"}},
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["agent_name"] == "Mission Control"
+    assert second.json()["agent_name"] == "Mission Control"
+    assert FakeAgentNamer.calls == 1
+
+
+def test_chat_name_generation_failure_does_not_fail_response(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(app.state, "autoprompter_class", FakeAutoPrompter, raising=False)
+    monkeypatch.setattr(app.state, "agent_namer_class", FailingAgentNamer, raising=False)
+    monkeypatch.setattr(app.state, "lm", object(), raising=False)
+
+    agent_resp = client.post("/api/v1/agent", json=agent_payload())
+    session_id = agent_resp.json()["session_id"]
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"session_id": session_id, "agent_input": {"question": "hello"}},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["output"] == {"answer": "Structured answer"}
+    assert "agent_name" not in body
+    assert app.state.sessions[session_id]["agent_name"] is None
 
 
 def test_chat_model_field_optional(client: TestClient) -> None:

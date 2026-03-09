@@ -13,3 +13,9 @@ class ChatRequest(BaseModel):
     session_id: str
     agent_input: dict[str, ChatScalar]
     model: str | None = None
+
+
+class ChatResponse(BaseModel):
+    output: dict[str, object]
+    reasoning: str | None = None
+    agent_name: str | None = None

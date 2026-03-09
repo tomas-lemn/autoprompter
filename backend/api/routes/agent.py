@@ -32,6 +32,7 @@ async def create_agent(
         "input_fields": [field.model_dump() for field in body.input_fields],
         "output_fields": [field.model_dump() for field in body.output_fields],
         "mission": body.mission,
+        "agent_name": None,
         "history": [],  # list of {"role": "user"|"assistant", "content": str|dict}
     }
     return CreateAgentResponse(session_id=session_id)

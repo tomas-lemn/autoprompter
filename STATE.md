@@ -12,8 +12,9 @@ The current product supports one primary journey:
 2. Define a structured output schema
 3. Enter a mission
 4. Create an agent session
-5. Submit structured input values in chat
-6. Review structured output, optional reasoning, and local history
+5. Land in chat with a pending generated name
+6. Submit structured input values in chat
+7. Review the generated agent name, structured output, optional reasoning, and local history
 
 ## Step 1: Input schema editor
 
@@ -77,11 +78,13 @@ Once the mission is entered, the primary action switches to `Create Agent`.
 Submitting the wizard redirects to `/chat?session=<id>`. The initial chat state is now schema-aware. Instead of an empty message list with a freeform composer, the page shows:
 
 - an `Agent ready` summary card
+- a pending title placeholder while the agent name has not been generated yet
+- the full mission as secondary context beneath the placeholder
 - the input schema
 - the output schema
 - a structured footer form generated from the input fields
 
-![Chat onboarding state](docs/state-images/07-chat-empty-state.png)
+![Chat onboarding state](docs/state-images/07-chat-name-pending.png)
 
 ## Step 8: Structured chat form filled
 
@@ -105,22 +108,26 @@ After submitting, the app shows both the structured user payload and a visible p
 
 ![In-flight response state](docs/state-images/09-chat-response.png)
 
-## Step 10: Structured response with reasoning
+## Step 10: Generated agent name and structured response
 
-When the response arrives, the agent reply is rendered as a structured result card. In the verified run, the output included:
+After the first successful chat request, the UI promotes the generated agent name into a compact `Active agent` banner above the conversation. In the verified run, the mission produced:
+
+- `Product Notes Structured Update`
+
+The response itself is still rendered as a structured result card. In the verified run, the output included:
 
 - `summary`
 - `confidence`
 
 Reasoning remains collapsed by default and expands inline beneath the structured response.
 
-![Structured response with reasoning](docs/state-images/10-chat-reasoning-expanded.png)
+![Generated agent name and structured response](docs/state-images/10-chat-agent-name.png)
 
 ## Step 11: History drawer
 
-The history drawer is available from chat and shows locally saved sessions grouped by time period. In the current UI, each entry includes:
+The history drawer is available from chat and shows locally saved sessions grouped by time period. For newly created sessions, the generated agent name is now the primary label. Each entry includes:
 
-- mission title preview
+- generated agent name
 - relative timestamp
 - a short activity preview
 - message count
@@ -128,7 +135,7 @@ The history drawer is available from chat and shows locally saved sessions group
 
 In the verified run, the new agent appeared under `Today`.
 
-![History drawer](docs/state-images/11-chat-history-drawer.png)
+![History drawer](docs/state-images/11-chat-history-named-agent.png)
 
 ## Current UX Notes
 
@@ -136,11 +143,14 @@ Observed directly in the running app:
 
 - The primary creation flow is now schema-driven instead of description-driven
 - Input and output steps reuse the same schema editor component
+- Agent names are generated from the mission on the first successful chat response
+- Before that first response, chat shows `Generating agent name...` instead of reusing the mission as the primary title
+- After the first response, chat keeps a compact agent banner so the generated name stays visible
 - Chat input is form-based and typed from the input schema
 - Responses render as generic structured cards rather than bespoke templates
 - `Export` appears after the first message
 - `Show reasoning` appears only when reasoning is present
-- The history drawer reflects the new structured flow cleanly
+- The history drawer and recent-agent resume card now use the generated agent name for new sessions
 
 ## Test Agent Used For Verification
 
@@ -159,3 +169,7 @@ The first structured chat submission used:
 
 - `user_query`: `We are launching a shared notes app for remote teams. Summarize the message for product and support.`
 - `urgency_score`: `7`
+
+The verified generated agent name was:
+
+- `Product Notes Structured Update`

@@ -7,7 +7,12 @@ import {
   summarizeSchema,
   validateFieldList,
 } from '../lib/agent-schema';
-import HistoryDrawer, { loadHistory, saveHistoryEntry, type HistoryEntry } from './HistoryDrawer';
+import HistoryDrawer, {
+  getHistoryEntryLabel,
+  loadHistory,
+  saveHistoryEntry,
+  type HistoryEntry,
+} from './HistoryDrawer';
 import SchemaEditor from './SchemaEditor';
 
 const STEPS = [
@@ -230,9 +235,9 @@ export default function SpecForm() {
         input_fields: payload.input_fields,
         output_fields: payload.output_fields,
         mission: payload.mission,
+        agent_name: '',
         timestamp: Date.now(),
         updated_at: Date.now(),
-        title: payload.mission,
         messages: [],
       } satisfies HistoryEntry);
       window.setTimeout(() => {
@@ -369,7 +374,7 @@ export default function SpecForm() {
                 <div>
                   <p class="m-0 text-xs font-bold uppercase tracking-[0.24em] text-primary">Resume recent agent</p>
                   <p class="m-0 mt-1 text-base font-semibold text-on-surface">
-                    {recentEntry.title || recentEntry.mission || 'Untitled agent'}
+                    {getHistoryEntryLabel(recentEntry, 'Untitled agent')}
                   </p>
                   <p class="m-0 mt-1 text-sm text-on-surface-variant">
                     {recentEntry.messages.length > 0

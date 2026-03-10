@@ -52,6 +52,19 @@ class FailingAgentNamer:
         raise RuntimeError("naming failed")
 
 
+class FakeCompiledProgram:
+    def __call__(self, *, history="", **agent_input) -> DummyPrediction:
+        return DummyPrediction(answer=f"Optimized: {agent_input['question']}", reasoning="Optimized reasoning")
+
+
+def fake_compile_optimized_program(*, input_fields, output_fields, mission, examples):
+    assert mission
+    assert input_fields
+    assert output_fields
+    assert examples
+    return FakeCompiledProgram()
+
+
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
@@ -98,6 +111,8 @@ def test_create_agent_stores_session(client: TestClient) -> None:
     assert spec["output_fields"][0]["name"] == "answer"
     assert spec["mission"] == "You are a concise assistant."
     assert spec["agent_name"] is None
+    assert spec["compiled_program"] is None
+    assert spec["optimization"] is None
 
 
 def test_create_agent_rejects_duplicate_field_names(client: TestClient) -> None:
@@ -257,6 +272,103 @@ def test_chat_model_field_optional(client: TestClient) -> None:
     assert response.status_code == 404
     body = response.json()
     assert body["error"] == "session not found"
+
+
+def test_optimize_agent_returns_session_and_metadata(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(app.state, "compile_optimized_program", fake_compile_optimized_program, raising=False)
+
+    response = client.post(
+        "/api/v1/agent/optimize",
+        json={
+            **agent_payload(),
+            "examples": [
+                {
+                    "agent_input": {"question": "hello"},
+                    "expected_output": {"answer": "hi"},
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert "session_id" in body
+    assert body["optimization"] == {"optimizer": "MIPROv2", "example_count": 1}
+    session = app.state.sessions[body["session_id"]]
+    assert session["optimization"] == {"optimizer": "MIPROv2", "example_count": 1}
+    assert session["compiled_program"] is not None
+
+
+def test_optimize_agent_rejects_schema_key_mismatch(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(app.state, "compile_optimized_program", fake_compile_optimized_program, raising=False)
+
+    response = client.post(
+        "/api/v1/agent/optimize",
+        json={
+            **agent_payload(),
+            "examples": [
+                {
+                    "agent_input": {"wrong": "hello"},
+                    "expected_output": {"answer": "hi"},
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error"] == "invalid optimization examples"
+
+
+def test_optimize_agent_requires_examples(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/agent/optimize",
+        json={
+            **agent_payload(),
+            "examples": [],
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_chat_uses_compiled_program_when_present(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(app.state, "autoprompter_class", FakeAutoPrompter, raising=False)
+    monkeypatch.setattr(app.state, "agent_namer_class", FakeAgentNamer, raising=False)
+    monkeypatch.setattr(app.state, "compile_optimized_program", fake_compile_optimized_program, raising=False)
+    monkeypatch.setattr(app.state, "lm", object(), raising=False)
+
+    optimized = client.post(
+        "/api/v1/agent/optimize",
+        json={
+            **agent_payload(),
+            "examples": [
+                {
+                    "agent_input": {"question": "hello"},
+                    "expected_output": {"answer": "hi"},
+                }
+            ],
+        },
+    )
+    session_id = optimized.json()["session_id"]
+
+    response = client.post(
+        "/api/v1/chat",
+        json={"session_id": session_id, "agent_input": {"question": "from optimized program"}},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["output"] == {"answer": "Optimized: from optimized program"}
+    assert body["reasoning"] == "Optimized reasoning"
 
 
 def test_chat_with_model_field(client: TestClient) -> None:

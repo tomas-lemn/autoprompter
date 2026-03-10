@@ -92,19 +92,25 @@ async def chat(body: ChatRequest, request: Request) -> ChatResponse:
             },
         )
 
-    # Rebuild AutoPrompter per request — cheap (no IO until forward()).
-    instance = AutoPrompterClass(state_path=None)
+    compiled_program = spec.get("compiled_program")
 
     # Call DSPy directly (blocking) with explicit lm context.
     try:
         with dspy.context(lm=lm):
-            prediction = instance(
-                input_fields=[AgentField(**field) for field in spec["input_fields"]],
-                output_fields=[AgentField(**field) for field in spec["output_fields"]],
-                mission=spec["mission"],
-                agent_input=body.agent_input,
-                history=history_str,
-            )
+            if compiled_program is None:
+                instance = AutoPrompterClass(state_path=None)
+                prediction = instance(
+                    input_fields=[AgentField(**field) for field in spec["input_fields"]],
+                    output_fields=[AgentField(**field) for field in spec["output_fields"]],
+                    mission=spec["mission"],
+                    agent_input=body.agent_input,
+                    history=history_str,
+                )
+            else:
+                prediction = compiled_program(
+                    history=history_str,
+                    **body.agent_input,
+                )
     except LMTimeout as exc:
         raise HTTPException(
             status_code=504,

@@ -83,6 +83,16 @@ def _build_agent_signature(
     )
 
 
+def build_agent_program(
+    input_fields: list[AgentField],
+    output_fields: list[AgentField],
+    mission: str,
+) -> dspy.Module:
+    """Build the unoptimized DSPy program for a given agent spec."""
+    sig = _build_agent_signature(input_fields, output_fields, mission)
+    return dspy.ChainOfThought(sig)
+
+
 class AutoPrompter(dspy.Module):
     """Configuration-agnostic DSPy module for spec-to-agent generation.
 
@@ -151,6 +161,5 @@ class AutoPrompter(dspy.Module):
             RuntimeError (via DSPy): if no LM is configured when forward() runs.
                 Configure the LM externally before calling forward().
         """
-        sig = _build_agent_signature(input_fields, output_fields, mission)
-        predictor = dspy.ChainOfThought(sig)
+        predictor = build_agent_program(input_fields, output_fields, mission)
         return predictor(history=history, **agent_input)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 
+import type { OptimizationMetadata } from '../lib/api';
 import type { AgentField, StructuredValues } from '../lib/agent-schema';
 import { summarizeSchema } from '../lib/agent-schema';
 
@@ -19,6 +20,7 @@ export interface HistoryEntry {
   output_fields: AgentField[];
   mission: string;
   agent_name?: string;
+  optimization?: (OptimizationMetadata & { optimized_at: number }) | null;
   timestamp: number;
   updated_at?: number;
   title?: string;
@@ -97,6 +99,15 @@ function normalizeHistoryEntry(entry: Partial<HistoryEntry>): HistoryEntry {
         ? entry.agent_name
         : ''
       : undefined,
+    optimization: entry.optimization && typeof entry.optimization === 'object'
+      ? {
+        optimizer: entry.optimization.optimizer === 'MIPROv2' ? 'MIPROv2' : 'MIPROv2',
+        example_count: typeof entry.optimization.example_count === 'number' ? entry.optimization.example_count : 0,
+        optimized_at: typeof entry.optimization.optimized_at === 'number'
+          ? entry.optimization.optimized_at
+          : entry.timestamp ?? Date.now(),
+      }
+      : null,
     timestamp: entry.timestamp ?? Date.now(),
     updated_at: entry.updated_at ?? entry.timestamp ?? Date.now(),
     title: entry.title ?? '',
@@ -318,6 +329,12 @@ export default function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
                         <span class="material-symbols-outlined text-[14px]">forum</span>
                         {entry.messages.length} messages
                       </span>
+                      {entry.optimization ? (
+                        <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-primary">
+                          <span class="material-symbols-outlined text-[14px]">auto_awesome</span>
+                          Optimized
+                        </span>
+                      ) : null}
                       <span>{truncate(summarizeSchema(entry.output_fields), 28)}</span>
                     </div>
                   </button>

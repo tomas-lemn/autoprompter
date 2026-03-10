@@ -19,6 +19,25 @@ export interface CreateAgentResponse {
   session_id: string;
 }
 
+export interface OptimizationExample {
+  agent_input: StructuredValues;
+  expected_output: StructuredValues;
+}
+
+export interface OptimizationMetadata {
+  optimizer: 'MIPROv2';
+  example_count: number;
+}
+
+export interface OptimizeAgentRequest extends CreateAgentRequest {
+  examples: OptimizationExample[];
+}
+
+export interface OptimizeAgentResponse {
+  session_id: string;
+  optimization: OptimizationMetadata;
+}
+
 export interface ChatRequest {
   session_id: string;
   agent_input: StructuredValues;
@@ -65,6 +84,12 @@ export async function createAgent(
   spec: CreateAgentRequest
 ): Promise<CreateAgentResponse> {
   return apiFetch<CreateAgentResponse>(`${API_BASE_URL}/api/v1/agent`, spec);
+}
+
+export async function optimizeAgent(
+  spec: OptimizeAgentRequest
+): Promise<OptimizeAgentResponse> {
+  return apiFetch<OptimizeAgentResponse>(`${API_BASE_URL}/api/v1/agent/optimize`, spec);
 }
 
 export async function sendMessage(req: ChatRequest): Promise<ChatResponse> {

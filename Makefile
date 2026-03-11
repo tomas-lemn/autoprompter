@@ -2,7 +2,7 @@
 # Usage: make <target>
 # Requires: uv (https://docs.astral.sh/uv/), pnpm (https://pnpm.io/)
 
-.PHONY: help install backend frontend test lint
+.PHONY: help install backend frontend test lint migrate
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -20,6 +20,9 @@ frontend: ## Start Astro frontend dev server (port 4321)
 
 test: ## Run backend tests
 	cd backend && uv run --python 3.11 pytest
+
+migrate: ## Apply backend database migrations
+	cd backend && uv run --python 3.11 alembic upgrade head
 
 lint: ## Placeholder for future linting
 	@echo "Lint targets not yet configured"

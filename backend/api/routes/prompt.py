@@ -1,6 +1,6 @@
-"""Prompt route placeholder — superseded by api/routes/agent.py and api/routes/chat.py.
+"""Prompt route placeholder — superseded by the normalized agent/session routes.
 
-The /generate-prompt endpoint was replaced by the two-endpoint chat architecture
-(POST /api/v1/agent + POST /api/v1/chat) per 03-CONTEXT.md decisions.
+The /generate-prompt endpoint was replaced by the structured API surface
+(POST /api/v1/agents, GET /api/v1/sessions/{id}, POST /api/v1/chat).
 This file is kept as a stub to avoid import errors during the transition.
 """

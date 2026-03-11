@@ -1,86 +1,116 @@
 # autoprompter
 
-`autoprompter` is a browser app for defining a structured AI agent, deciding whether to launch it directly or optimize it first, and then chatting with that agent through typed input fields.
+`autoprompter` is a browser app for creating structured agents, starting multiple persisted chat sessions per agent, and managing those sessions from a shared home dashboard.
 
-This README documents the product as it exists in the UI today. For a screenshot-backed walkthrough, see [STATE.md](STATE.md).
+For a screenshot-backed walkthrough of the current UI, see [STATE.md](STATE.md).
 
 ## Current Experience
 
-The app has two user-facing screens:
+The product now has three user-facing routes:
 
-1. Agent creation at `/`
-2. Session chat at `/chat?session=<id>`
+1. `/` for the shared home dashboard
+2. `/agents/new` for the structured agent builder
+3. `/chat?session=<id>` for an individual persisted session
 
 The current flow is:
 
-1. Define structured input fields
-2. Define structured output fields
-3. Enter the agent mission
-4. Choose between `Chat Now` and `Optimize Agent`
-5. Either:
-   - create the agent immediately and land in chat, or
-   - add example input/output pairs, run DSPy optimization, then land in chat with the optimized agent loaded
-6. Fill the structured chat form and send a request
-7. Review the generated agent name, structured response, optional reasoning, optimization status, and local session history
+1. Open `/` to review existing agents and recent sessions
+2. Create a new agent from `/agents/new`
+3. Choose `Chat Now` or `Optimize Agent`
+4. Land in the first session for that agent
+5. Send the first structured message
+6. Receive:
+   - a persisted assistant response,
+   - persisted reasoning when available,
+   - a generated session name for that first chat,
+   - and a reusable agent that can start more sessions later
+7. Start additional chats for the same agent from either the home dashboard or the chat header
 
 Observed in the current UI:
 
-- The creation flow is a four-step wizard with schema editors for steps 1 and 2
-- Each schema field includes `name`, `type`, and `description`
-- Supported field types are `string`, `number`, and `boolean`
-- A `Go to Decision` shortcut is available during the creation flow
-- The final `Decision` step offers `Chat Now` and `Optimize Agent`
-- The optimizer path renders schema-driven example forms and recommends 3+ examples without enforcing it
-- The optimizer runs server-side via DSPy `MIPROv2` and shows a dedicated progress state before redirecting to chat
-- Agent names are generated from the mission on the first successful chat request
-- Chat uses a dynamic form generated from the input schema instead of a freeform textarea
-- New chat sessions show `Generating agent name...` until the first chat response returns the generated label
-- Optimized sessions show an `Optimized` badge in chat and local history
-- After the first message, chat keeps a compact agent banner with the generated name and mission
-- Responses render as structured field/value cards
-- A history drawer is available from both the creation and chat screens
-- Sessions are stored in backend memory and local history is stored in the browser
+- `/` is now a dashboard instead of the builder
+- Agents are shared across the workspace; there is no tenant or user scoping yet
+- Agent cards show mission, schema summaries, optimization status, session count, and a `New Chat` action
+- Recent sessions are listed separately with session title, agent name, message count, and last activity
+- The builder still uses the four-step wizard for input schema, output schema, mission, and decision
+- The builder lives on `/agents/new`
+- Creating an agent opens its first session immediately
+- Chat history is loaded from PostgreSQL, not from browser local storage
+- A session remains `Untitled session` until the first successful user turn is named
+- Session names are generated from the agent name plus the first user message
+- Optimization is stored on the agent and reused by future sessions for that same agent
 
 ## API Shape
 
-The UX is backed by three endpoints:
+The current UX is backed by these endpoints:
 
-1. `POST /api/v1/agent`
+1. `POST /api/v1/agents`
    Accepts:
    - `input_fields: AgentField[]`
    - `output_fields: AgentField[]`
    - `mission: string`
-2. `POST /api/v1/chat`
-   Accepts:
+   Returns:
+   - `agent_id: string`
+   - `agent_name?: string`
    - `session_id: string`
-   - `agent_input: Record<string, string | number | boolean>`
-3. `POST /api/v1/agent/optimize`
+
+2. `POST /api/v1/agents/optimize`
    Accepts:
    - `input_fields: AgentField[]`
    - `output_fields: AgentField[]`
    - `mission: string`
    - `examples: Array<{ agent_input: Record<string, string | number | boolean>, expected_output: Record<string, string | number | boolean> }>`
+   Returns:
+   - `agent_id: string`
+   - `agent_name?: string`
+   - `session_id: string`
+   - `optimization: { optimizer: "MIPROv2", example_count: number }`
 
-`POST /api/v1/chat` returns a stable response shape:
+3. `POST /api/v1/agents/{agent_id}/sessions`
+   Returns:
+   - `session_id: string`
 
-- `output: Record<string, unknown>`
-- `reasoning?: string`
-- `agent_name?: string`
+4. `GET /api/v1/home`
+   Returns:
+   - `agents: AgentSummary[]`
+   - `recent_sessions: RecentSessionSummary[]`
 
-`POST /api/v1/agent/optimize` returns:
+5. `GET /api/v1/sessions/{session_id}`
+   Returns:
+   - `session_id: string`
+   - `session_name?: string`
+   - `agent: { id, name?, mission, input_fields, output_fields, optimization? }`
+   - `messages: Array<{ role, content, reasoning?, created_at? }>`
 
-- `session_id: string`
-- `optimization: { optimizer: "MIPROv2", example_count: number }`
+6. `POST /api/v1/chat`
+   Accepts:
+   - `session_id: string`
+   - `agent_input: Record<string, string | number | boolean>`
+   - `model?: string`
+   Returns:
+   - `output: Record<string, unknown>`
+   - `reasoning?: string`
+   - `agent_name?: string`
+   - `session_name?: string`
 
-Sessions are in-memory only. If the backend restarts, active chat URLs can expire. The frontend preserves the last schema in localStorage so the user can recreate the agent without starting from scratch.
+## Persistence Model
+
+The backend now persists three normalized concepts:
+
+- `agents` for stable agent definitions and optional optimization metadata
+- `agent_sessions` for per-chat session metadata
+- `session_messages` for append-only user and assistant history
+
+Existing legacy rows in the old denormalized `agent_sessions` format are backfilled into the normalized schema during migration.
 
 ## Stack
 
-- Backend: FastAPI, DSPy, Pydantic
+- Backend: FastAPI, DSPy, Pydantic, SQLAlchemy, Alembic
 - Frontend: Astro, Preact, Tailwind CSS
 - Python tooling: `uv`
 - Frontend tooling: `pnpm`
 - LM provider: OpenRouter
+- Database: PostgreSQL
 
 ## Repo Structure
 
@@ -88,8 +118,6 @@ Sessions are in-memory only. If the backend restarts, active chat URLs can expir
 autoprompter/
 ├── backend/
 ├── frontend/
-├── notebooks/
-├── .planning/
 ├── docs/state-images/
 ├── STATE.md
 └── README.md
@@ -109,6 +137,7 @@ cp .env.example .env
 OPENROUTER_API_KEY=...
 OPENROUTER_API_BASE=https://openrouter.ai/api/v1
 DEFAULT_MODEL=openrouter/google/gemini-3.1-flash-lite-preview
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/autoprompter
 PUBLIC_API_URL=http://localhost:8000
 ALLOWED_ORIGINS=http://localhost:4321
 ```
@@ -117,6 +146,12 @@ ALLOWED_ORIGINS=http://localhost:4321
 
 ```bash
 make install
+```
+
+4. Apply database migrations:
+
+```bash
+make migrate
 ```
 
 ## Run Locally
@@ -139,6 +174,7 @@ make install
 make backend
 make frontend
 make test
+make migrate
 pnpm --dir frontend check
 ```
 
@@ -149,10 +185,25 @@ cd backend
 RUN_LIVE_LM_TESTS=1 uv run --python 3.11 pytest
 ```
 
+PostgreSQL persistence integration tests are opt-in:
+
+```bash
+cd backend
+TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/autoprompter_test uv run --python 3.11 pytest tests/test_session_store_postgres.py
+```
+
 ## Verification
 
-The current UX was re-verified against the running app on March 10, 2026 at `http://localhost:4321`. The latest walkthrough and screenshots live in [STATE.md](STATE.md).
+This version was re-verified against the running app on March 11, 2026 at `http://localhost:4321`.
+
+Verification completed for:
+
+- backend API tests
+- frontend Astro type and diagnostics check
+- browser flow for home dashboard, agent creation, first-message session naming, and same-agent `New Chat`
+
+The latest walkthrough and screenshots live in [STATE.md](STATE.md).
 
 ## Notes On Historical Docs
 
-`.planning/` contains useful implementation history, but some entries describe earlier designs, including the pre-structured input/output flow. Treat the live app and source code as authoritative.
+`.planning/` still contains earlier builder-first ideas and pre-normalized persistence notes. Treat the running app and current source code as authoritative.

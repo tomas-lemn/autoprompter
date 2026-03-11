@@ -14,6 +14,8 @@ import dspy
 import pytest
 from starlette.testclient import TestClient
 
+os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+
 from main import app
 
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
@@ -45,11 +47,8 @@ def test_client():
     """Module-scoped sync TestClient with lifespan running.
 
     The `with TestClient(app)` block triggers the FastAPI lifespan context manager:
-    dspy.configure() runs, app.state.autoprompter_class is set, app.state.sessions
-    is initialized. All tests in the module share this client.
-
-    Between tests, app.state.sessions is NOT automatically cleared — tests that
-    create sessions should use unique inputs or rely on returned session_ids.
+    dspy.configure() runs, persistence resources are initialized, and all tests
+    in the module share this client.
     """
     with TestClient(app) as client:
         yield client

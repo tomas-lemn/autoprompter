@@ -24,5 +24,7 @@ class OptimizeAgentRequest(CreateAgentRequest):
 
 
 class OptimizeAgentResponse(BaseModel):
+    agent_id: str
+    agent_name: str | None = None
     session_id: str
     optimization: OptimizationMetadata

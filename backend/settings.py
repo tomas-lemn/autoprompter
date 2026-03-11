@@ -4,6 +4,7 @@ Reads from .env file and environment variables via pydantic-settings v2.
 Uses SettingsConfigDict (not class Config — that is pydantic v1 / deprecated).
 
 Environment variables (case-insensitive) — all required unless noted:
+    DATABASE_URL:        PostgreSQL SQLAlchemy URL
     OPENROUTER_API_KEY:  OpenRouter API key
     OPENROUTER_API_BASE: OpenRouter base URL (e.g. https://openrouter.ai/api/v1)
     DEFAULT_MODEL:       Model slug with provider prefix (e.g. openrouter/google/gemini-3.1-flash-lite-preview)
@@ -39,6 +40,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    database_url: str
     openrouter_api_key: str
     openrouter_api_base: str
     default_model: str

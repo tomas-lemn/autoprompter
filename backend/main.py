@@ -1,12 +1,12 @@
 """FastAPI application entry point.
 
-Wires the Phase 2 AutoPrompter module into a running HTTP server with the
-two-endpoint chat architecture: POST /api/v1/agent + POST /api/v1/chat.
+Wires the structured agent routes into a running HTTP server.
 
 Lifespan pattern (FastAPI 0.93+):
   - dspy.configure(lm=..., async_max_workers=4) called ONCE at startup
   - AutoPrompter class stored in app.state.autoprompter_class
-  - In-memory sessions dict in app.state.sessions
+  - SQLAlchemy-backed AgentStore stored in app.state.agent_store
+  - compiled_program_cache stored in memory for hot optimized agents
 
 Error handling:
   - 422: FastAPI/Pydantic automatic (missing/invalid request body)
@@ -18,16 +18,19 @@ Error handling:
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import dspy
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
-from api.routes import agent, chat
+from api.routes import agent, chat, home, session
+from db.store import SQLAlchemyAgentStore
 from modules.agent_namer import AgentNamer
 from modules.autoprompter import AutoPrompter
+from modules.session_namer import SessionNamer
 from modules.optimizer import compile_optimized_program
 from settings import settings
 
@@ -44,13 +47,8 @@ async def lifespan(app: FastAPI):
     async_max_workers=4 per REQ-BE-003. dspy.asyncify propagates this thread pool
     config into worker threads automatically.
 
-    AutoPrompter state_path: uses absolute path relative to this file so uvicorn
-    works correctly regardless of the CWD it was launched from.
+    Database resources are initialized here and disposed on shutdown.
     """
-    # Build absolute path for autoprompter.json — works regardless of CWD
-    state_path_abs = Path(__file__).parent / "autoprompter.json"
-    state_path = str(state_path_abs) if state_path_abs.exists() else None
-
     lm = dspy.LM(
         settings.default_model,
         api_key=settings.openrouter_api_key,
@@ -63,10 +61,15 @@ async def lifespan(app: FastAPI):
     app.state.agent_namer_class = AgentNamer
     app.state.autoprompter_class = AutoPrompter
     app.state.compile_optimized_program = compile_optimized_program
-    app.state.sessions = {}  # {session_id (str): spec_dict}
+    app.state.session_namer_class = SessionNamer
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    app.state.db_engine = engine
+    app.state.db_session_factory = sessionmaker(engine, expire_on_commit=False)
+    app.state.agent_store = SQLAlchemyAgentStore(app.state.db_session_factory)
+    app.state.compiled_program_cache = {}
 
     yield
-    # Shutdown: nothing to clean up (in-memory sessions, no DB connections)
+    engine.dispose()
 
 
 app = FastAPI(
@@ -115,3 +118,5 @@ async def health(request: Request) -> dict:
 
 app.include_router(agent.router)
 app.include_router(chat.router)
+app.include_router(home.router)
+app.include_router(session.router)

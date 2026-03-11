@@ -1,14 +1,14 @@
-"""POST /api/v1/agent — create or optimize an agent session from a structured spec."""
+"""Agent creation, optimization, and new-session routes."""
 from __future__ import annotations
 
 import asyncio
-import uuid
 
 import dspy
 from fastapi import APIRouter, HTTPException, Request
 from litellm.exceptions import APIConnectionError, ServiceUnavailableError
 from litellm.exceptions import Timeout as LMTimeout
 
+from modules.agent_namer import normalize_agent_name
 from schemas.agent import CreateAgentRequest, CreateAgentResponse
 from schemas.agent_schema import AgentField
 from schemas.optimizer import (
@@ -16,56 +16,41 @@ from schemas.optimizer import (
     OptimizeAgentRequest,
     OptimizeAgentResponse,
 )
+from schemas.session import NewSessionResponse
+from schemas.session_state import AgentStateCreate
 from modules.optimizer import validate_examples_against_schema
 
-router = APIRouter(prefix="/api/v1", tags=["agent"])
+router = APIRouter(prefix="/api/v1", tags=["agents"])
 
 
-def _build_session_spec(
-    *,
-    body: CreateAgentRequest,
-    compiled_program: object | None = None,
-    optimization: dict | None = None,
-) -> dict:
-    return {
-        "input_fields": [field.model_dump() for field in body.input_fields],
-        "output_fields": [field.model_dump() for field in body.output_fields],
-        "mission": body.mission,
-        "agent_name": None,
-        "history": [],
-        "compiled_program": compiled_program,
-        "optimization": optimization,
-    }
-
-
-@router.post("/agent", response_model=CreateAgentResponse)
+@router.post("/agents", response_model=CreateAgentResponse, response_model_exclude_none=True)
 async def create_agent(
     body: CreateAgentRequest,
     request: Request,
 ) -> CreateAgentResponse:
-    """Create a new agent session from a spec.
+    """Create a named agent and its first session."""
+    agent_name = await _generate_agent_name(request, body.mission)
+    created = request.app.state.agent_store.create_agent(
+        AgentStateCreate(
+            name=agent_name,
+            input_fields=body.input_fields,
+            output_fields=body.output_fields,
+            mission=body.mission,
+        )
+    )
+    return CreateAgentResponse(
+        agent_id=created.agent.id,
+        agent_name=created.agent.name,
+        session_id=created.id,
+    )
 
-    Stores the spec in app.state.sessions and returns a session_id that
-    the client uses for subsequent /chat calls.
 
-    Args:
-        body: CreateAgentRequest with structured input/output fields and mission.
-        request: FastAPI Request (provides access to app.state.sessions).
-
-    Returns:
-        CreateAgentResponse with a UUID4 session_id string.
-    """
-    session_id = str(uuid.uuid4())
-    request.app.state.sessions[session_id] = _build_session_spec(body=body)
-    return CreateAgentResponse(session_id=session_id)
-
-
-@router.post("/agent/optimize", response_model=OptimizeAgentResponse)
+@router.post("/agents/optimize", response_model=OptimizeAgentResponse, response_model_exclude_none=True)
 async def optimize_agent(
     body: OptimizeAgentRequest,
     request: Request,
 ) -> OptimizeAgentResponse:
-    """Compile an optimized agent and store it in a new session."""
+    """Compile an optimized agent and create its first session."""
     compile_program = request.app.state.compile_optimized_program
     lm = request.app.state.lm
     try:
@@ -99,14 +84,49 @@ async def optimize_agent(
             detail={"error": "LM error", "detail": str(exc)},
         )
 
-    session_id = str(uuid.uuid4())
     optimization = OptimizationMetadata(example_count=len(body.examples))
-    request.app.state.sessions[session_id] = _build_session_spec(
-        body=body,
-        compiled_program=compiled_program,
-        optimization=optimization.model_dump(),
+    agent_name = await _generate_agent_name(request, body.mission)
+    created = request.app.state.agent_store.create_agent(
+        AgentStateCreate(
+            name=agent_name,
+            input_fields=body.input_fields,
+            output_fields=body.output_fields,
+            mission=body.mission,
+            optimization=optimization,
+            optimization_examples=body.examples,
+        )
     )
-    return OptimizeAgentResponse(session_id=session_id, optimization=optimization)
+    request.app.state.compiled_program_cache[created.agent.id] = compiled_program
+    return OptimizeAgentResponse(
+        agent_id=created.agent.id,
+        agent_name=created.agent.name,
+        session_id=created.id,
+        optimization=optimization,
+    )
+
+
+@router.post("/agents/{agent_id}/sessions", response_model=NewSessionResponse)
+async def create_session(agent_id: str, request: Request) -> NewSessionResponse:
+    """Create a new empty session for an existing agent."""
+    created = request.app.state.agent_store.create_session(agent_id)
+    if created is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"error": "agent not found", "detail": ""},
+        )
+    return NewSessionResponse(session_id=created.id)
+
+
+async def _generate_agent_name(request: Request, mission: str) -> str | None:
+    try:
+        with dspy.context(lm=request.app.state.lm):
+            prediction = await asyncio.to_thread(
+                request.app.state.agent_namer_class(),
+                mission=mission,
+            )
+    except Exception:
+        return None
+    return normalize_agent_name(getattr(prediction, "agent_name", None))
 
 
 def _compile_optimized_program(

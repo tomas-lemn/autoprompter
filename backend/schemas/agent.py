@@ -1,4 +1,4 @@
-"""Pydantic schemas for the /api/v1/agent endpoint."""
+"""Pydantic schemas for the /api/v1/agents create endpoint."""
 from __future__ import annotations
 
 from pydantic import BaseModel, Field, field_validator
@@ -31,4 +31,6 @@ class CreateAgentRequest(BaseModel):
 
 
 class CreateAgentResponse(BaseModel):
+    agent_id: str
+    agent_name: str | None = None
     session_id: str

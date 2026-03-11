@@ -5,21 +5,13 @@ import {
   optimizeAgent,
   ApiError,
   type CreateAgentRequest,
-  type OptimizationMetadata,
 } from '../lib/api';
 import {
   coerceStructuredValue,
   createEmptyField,
   type AgentField,
-  summarizeSchema,
   validateFieldList,
 } from '../lib/agent-schema';
-import HistoryDrawer, {
-  getHistoryEntryLabel,
-  loadHistory,
-  saveHistoryEntry,
-  type HistoryEntry,
-} from './HistoryDrawer';
 import SchemaEditor from './SchemaEditor';
 
 type DecisionMode = 'chat' | 'optimize' | null;
@@ -113,25 +105,6 @@ function Toast({ toast, onDismiss }: { toast: ToastState; onDismiss: () => void 
       </button>
     </div>
   );
-}
-
-function normalizeRestoredFields(rawFields: unknown, fallbackName: string, fallbackDescription = ''): AgentField[] {
-  if (Array.isArray(rawFields) && rawFields.length > 0) {
-    return rawFields.map((field) => {
-      const record = field as Partial<AgentField>;
-      return {
-        name: record.name ?? '',
-        type: record.type === 'number' || record.type === 'boolean' ? record.type : 'string',
-        description: record.description ?? '',
-      };
-    });
-  }
-
-  return [createEmptyField()].map((field) => ({
-    ...field,
-    name: fallbackName,
-    description: fallbackDescription,
-  }));
 }
 
 function createStructuredDraft(fields: AgentField[]): Record<string, string> {
@@ -270,44 +243,7 @@ export default function SpecForm() {
   const [optimizing, setOptimizing] = useState(false);
   const [optimizationPhase, setOptimizationPhase] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [recreatedNotice, setRecreatedNotice] = useState('');
-  const [recentEntry, setRecentEntry] = useState<HistoryEntry | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem('autoprompter_recreate_spec');
-      if (raw) {
-        const spec = JSON.parse(raw) as Partial<CreateAgentRequest> & {
-          input_description?: string;
-          output_description?: string;
-        };
-        setFields({
-          input_fields: normalizeRestoredFields(spec.input_fields, 'agent_input', spec.input_description),
-          output_fields: normalizeRestoredFields(spec.output_fields, 'agent_output', spec.output_description),
-          mission: spec.mission ?? '',
-        });
-        localStorage.removeItem('autoprompter_recreate_spec');
-      }
-      const notice = localStorage.getItem('autoprompter_recreate_notice');
-      if (notice) {
-        setRecreatedNotice(notice);
-        localStorage.removeItem('autoprompter_recreate_notice');
-      }
-    } catch {
-      /* ignore corrupt data */
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      const [latest] = loadHistory();
-      setRecentEntry(latest ?? null);
-    } catch {
-      setRecentEntry(null);
-    }
-  }, []);
 
   useEffect(() => {
     setExamples(prev => prev.map(example => ({
@@ -411,22 +347,7 @@ export default function SpecForm() {
     return '';
   };
 
-  const saveSessionAndRedirect = (
-    sessionId: string,
-    payload: CreateAgentRequest,
-    optimization: (OptimizationMetadata & { optimized_at: number }) | null,
-  ) => {
-    saveHistoryEntry({
-      session_id: sessionId,
-      input_fields: payload.input_fields,
-      output_fields: payload.output_fields,
-      mission: payload.mission,
-      agent_name: '',
-      optimization,
-      timestamp: Date.now(),
-      updated_at: Date.now(),
-      messages: [],
-    } satisfies HistoryEntry);
+  const saveSessionAndRedirect = (sessionId: string) => {
     window.setTimeout(() => {
       window.location.href = `/chat?session=${sessionId}`;
     }, 220);
@@ -440,7 +361,7 @@ export default function SpecForm() {
     try {
       const payload = buildPayload();
       const { session_id } = await createAgent(payload);
-      saveSessionAndRedirect(session_id, payload, null);
+      saveSessionAndRedirect(session_id);
     } catch (err) {
       const text = err instanceof ApiError ? err.message : 'Unexpected error — please try again';
       setToast({ id: Date.now(), text });
@@ -480,10 +401,7 @@ export default function SpecForm() {
           ),
         })),
       });
-      saveSessionAndRedirect(response.session_id, payload, {
-        ...response.optimization,
-        optimized_at: Date.now(),
-      });
+      saveSessionAndRedirect(response.session_id);
     } catch (err) {
       const text = err instanceof ApiError ? err.message : 'Unexpected error — please try again';
       setToast({ id: Date.now(), text });
@@ -617,51 +535,18 @@ export default function SpecForm() {
         </div>
 
         <div class="mt-12 pt-8 border-t border-white/20">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            class="flex items-center gap-3 w-full px-6 py-4 rounded-xl bg-white/10 hover:bg-white/20 transition-all text-white font-medium cursor-pointer border-none"
+          <a
+            href="/"
+            class="flex items-center gap-3 rounded-xl bg-white/10 px-6 py-4 font-medium text-white no-underline transition-all hover:bg-white/20"
           >
-            <span class="material-symbols-outlined">history</span>
-            History
-          </button>
+            <span class="material-symbols-outlined">arrow_back</span>
+            Back to Home
+          </a>
         </div>
       </aside>
 
       <main class="flex-1 bg-white flex items-center justify-center p-8 md:p-24 overflow-y-auto h-screen">
         <div class="w-full max-w-5xl">
-          {recentEntry ? (
-            <button
-              type="button"
-              onClick={() => { window.location.href = `/chat?session=${recentEntry.session_id}`; }}
-              class="resume-card mb-6 w-full rounded-2xl border border-outline/10 bg-surface-container/40 px-5 py-4 text-left shadow-sm cursor-pointer"
-            >
-              <div class="flex items-center justify-between gap-4">
-                <div>
-                  <p class="m-0 text-xs font-bold uppercase tracking-[0.24em] text-primary">Resume recent agent</p>
-                  <p class="m-0 mt-1 text-base font-semibold text-on-surface">
-                    {getHistoryEntryLabel(recentEntry, 'Untitled agent')}
-                  </p>
-                  <p class="m-0 mt-1 text-sm text-on-surface-variant">
-                    {recentEntry.messages.length > 0
-                      ? `Continue where you left off with ${recentEntry.messages.length} saved messages.`
-                      : `Reopen the most recent agent configured for ${summarizeSchema(recentEntry.output_fields)}.`}
-                  </p>
-                </div>
-                <span class="material-symbols-outlined text-primary text-2xl">north_east</span>
-              </div>
-            </button>
-          ) : null}
-
-          {recreatedNotice ? (
-            <div class="mb-4 rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-on-surface">
-              <p class="m-0 font-semibold">Previous session expired.</p>
-              <p class="m-0 mt-1 text-on-surface-variant">
-                Your last agent schema was restored here so you can recreate it without starting over.
-              </p>
-            </div>
-          ) : null}
-
           {toast !== null ? (
             <Toast toast={toast} onDismiss={() => setToast(null)} />
           ) : null}
@@ -980,18 +865,6 @@ export default function SpecForm() {
         </div>
       </main>
 
-      <div class="md:hidden fixed bottom-4 left-4 right-4 z-10">
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          class="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl bg-primary text-white font-medium cursor-pointer border-none shadow-lg"
-        >
-          <span class="material-symbols-outlined">history</span>
-          History
-        </button>
-      </div>
-
-      <HistoryDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }

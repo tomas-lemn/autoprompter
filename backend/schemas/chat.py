@@ -19,3 +19,4 @@ class ChatResponse(BaseModel):
     output: dict[str, object]
     reasoning: str | None = None
     agent_name: str | None = None
+    session_name: str | None = None

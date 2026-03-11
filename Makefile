@@ -2,7 +2,7 @@
 # Usage: make <target>
 # Requires: uv (https://docs.astral.sh/uv/), pnpm (https://pnpm.io/)
 
-.PHONY: help install backend frontend test lint migrate
+.PHONY: help install database backend frontend test lint migrate
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -11,6 +11,9 @@ help: ## Show this help
 install: ## Install all dependencies (backend + frontend)
 	cd backend && uv sync --python 3.11
 	cd frontend && pnpm install
+
+database: ## Start PostgreSQL with Docker Compose
+	docker compose up -d
 
 backend: ## Start FastAPI backend server (port 8000)
 	cd backend && uv run --python 3.11 uvicorn main:app --reload --host 0.0.0.0 --port 8000
